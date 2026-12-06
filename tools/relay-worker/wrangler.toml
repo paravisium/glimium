@@ -1,0 +1,65 @@
+# Glimium · relais Nostr sur Cloudflare. Mode d'emploi : docs/DEV-RELAIS.md
+name = "glimium-relay"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+account_id = "57a21bbd0e419b57e424afaf77dfd77a"
+
+[[durable_objects.bindings]]
+name = "RELAY"
+class_name = "Relay"
+
+# SQLite : seul stockage disponible (et gratuit) sur le plan Workers Free.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Relay"]
+
+[vars]
+RELAY_NAME = "Mon relais Glimium"
+RELAY_DESCRIPTION = "Relais Nostr communautaire, compatible Glimium."
+# Ton adresse ou ton npub, pour qu'on puisse te joindre (facultatif).
+RELAY_CONTACT = ""
+# Ta clé publique hex (facultatif).
+RELAY_PUBKEY = ""
+# Relais privé : clés publiques hex autorisées, séparées par des virgules. Vide = relais ouvert.
+ALLOWED_PUBKEYS = ""
+RETENTION_DAYS = "30"
+MAX_EVENT_BYTES = "131072"
+MAX_EVENTS_PER_MINUTE = "120"
+
+# ── Relais 1 : wss://relay.paravisium.com ──
+[env.relay1]
+name = "glimium-relay-paravisium"
+routes = [{ pattern = "relay.paravisium.com", custom_domain = true }]
+
+[[env.relay1.durable_objects.bindings]]
+name = "RELAY"
+class_name = "Relay"
+
+[env.relay1.vars]
+RELAY_NAME = "Glimium · Paravisium"
+RELAY_DESCRIPTION = "Relais Nostr officiel Glimium (Paravisium)."
+RELAY_CONTACT = ""
+RELAY_PUBKEY = ""
+ALLOWED_PUBKEYS = ""
+RETENTION_DAYS = "30"
+MAX_EVENT_BYTES = "131072"
+MAX_EVENTS_PER_MINUTE = "240"
+
+# ── Relais 2 : wss://relay.qnz.fr ──
+[env.relay2]
+name = "glimium-relay-qnz"
+routes = [{ pattern = "relay.qnz.fr", custom_domain = true }]
+
+[[env.relay2.durable_objects.bindings]]
+name = "RELAY"
+class_name = "Relay"
+
+[env.relay2.vars]
+RELAY_NAME = "Glimium · QNZ"
+RELAY_DESCRIPTION = "Relais Nostr secondaire Glimium (qnz.fr)."
+RELAY_CONTACT = ""
+RELAY_PUBKEY = ""
+ALLOWED_PUBKEYS = ""
+RETENTION_DAYS = "30"
+MAX_EVENT_BYTES = "131072"
+MAX_EVENTS_PER_MINUTE = "240"

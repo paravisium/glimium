@@ -1,0 +1,16 @@
+# Tunnel Paravisium (fondation) — pas de Pages Cloudflare.
+tunnel: 809cf1b2-2b78-4b69-9a3c-7a149beccdea
+credentials-file: /etc/cloudflared/809cf1b2-2b78-4b69-9a3c-7a149beccdea.json
+
+ingress:
+  - hostname: paravisium.com
+    service: http://172.21.0.10:80
+  - hostname: www.paravisium.com
+    service: http://172.21.0.10:80
+  - hostname: glimium.paravisium.com
+    service: http://172.21.0.10:80
+  - hostname: code.paravisium.com
+    service: http://172.21.0.10:80
+  - service: http_status:404
+
+protocol: http2

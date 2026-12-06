@@ -1,0 +1,4 @@
+# Déploiement : npx wrangler pages deploy . --project-name paravisium
+name = "paravisium"
+pages_build_output_dir = "."
+account_id = "57a21bbd0e419b57e424afaf77dfd77a"

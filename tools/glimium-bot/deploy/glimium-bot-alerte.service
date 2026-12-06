@@ -1,0 +1,18 @@
+[Unit]
+Description=Bot Glimium — alertes Leboncoin
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/paravisium/glimium-bot-alerte
+EnvironmentFile=/opt/paravisium/glimium-bot-alerte/.env
+ExecStart=/usr/bin/node --env-file=/opt/paravisium/glimium-bot-alerte/.env /opt/paravisium/glimium-bot-alerte/alerte.mjs
+Restart=always
+RestartSec=5
+User=root
+# Pas de secrets dans les logs journald au-delà du nécessaire
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,66 @@
+# APK Android compilé par GitHub. Signature de publication si les secrets du dépôt existent
+# (Settings → Secrets and variables → Actions) : GLIMIUM_KEYSTORE_B64, GLIMIUM_KEYSTORE_PASSWORD,
+# GLIMIUM_KEY_ALIAS, GLIMIUM_KEY_PASSWORD. Sans eux : APK de test (debug). Voir docs/PUBLIER.md
+name: Android (APK)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Dépendances et interface
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+          GLIMIUM_RELEASE=1 npx cap sync android
+      - name: Clé de signature (si fournie)
+        env:
+          KS_B64: ${{ secrets.GLIMIUM_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/glimium.jks"
+            echo "GLIMIUM_KEYSTORE=$RUNNER_TEMP/glimium.jks" >> "$GITHUB_ENV"
+          fi
+      - name: Compilation
+        env:
+          GLIMIUM_KEYSTORE_PASSWORD: ${{ secrets.GLIMIUM_KEYSTORE_PASSWORD }}
+          GLIMIUM_KEY_ALIAS: ${{ secrets.GLIMIUM_KEY_ALIAS }}
+          GLIMIUM_KEY_PASSWORD: ${{ secrets.GLIMIUM_KEY_PASSWORD }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"; [ "$GITHUB_REF_TYPE" = "tag" ] || VERSION="0.0.${GITHUB_RUN_NUMBER}"
+          export GLIMIUM_VERSION="$VERSION" GLIMIUM_VERSION_CODE="${GITHUB_RUN_NUMBER}"
+          cd android
+          if [ -n "${GLIMIUM_KEYSTORE:-}" ]; then
+            ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "../Glimium-$VERSION.apk"
+          else
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "../Glimium-$VERSION-test.apk"
+          fi
+          rm -f "$RUNNER_TEMP/glimium.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Glimium-Android
+          path: Glimium-*.apk
+      - name: Joindre à la publication (tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Glimium-*.apk

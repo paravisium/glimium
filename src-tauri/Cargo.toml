@@ -1,0 +1,49 @@
+[package]
+name = "glimium"
+version = "0.1.43"
+description = "Glimium — messagerie et réseau social libres"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# custom-protocol : build prod (dist embarqué). Sans ça, le bureau ouvre localhost:5173.
+tauri = { version = "2", features = ["tray-icon", "custom-protocol"] }
+tauri-plugin-notification = "2"
+tauri-plugin-single-instance = "2"
+# Mise à jour à distance : vérifie et installe une nouvelle version signée (Linux/Windows ; pas macOS
+# pour l'instant, hors périmètre de ce dépôt). Rien n'est écrit sur le disque sans signature valide.
+tauri-plugin-updater = "2"
+# Mode fantôme : client Tor embarqué (Arti, en Rust) + petit relais SOCKS local.
+arti-client = { version = "0.47", default-features = false, features = ["tokio", "rustls", "compression", "static-sqlite", "onion-service-client"] }
+tokio = { version = "1", features = ["net", "io-util", "rt", "sync", "time", "macros"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+futures = "0.3"
+# Fournisseur de cryptographie TLS pour Arti (rustls) : « ring », pur Rust + asm, pas de cmake.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+tor-rtcompat = { version = "0.47", default-features = false, features = ["tokio", "rustls"] }
+# Relais d'appel entre amis : serveur TURN intégré (pur Rust) + ouverture des ports de la box (UPnP).
+turn = "0.17"
+webrtc-util = { version = "0.17", default-features = false, features = ["conn"] }
+async-trait = "0.1"
+igd-next = { version = "0.18", default-features = false, features = ["aio_tokio"] }
+getrandom = "0.3"
+ring = "0.17"
+base64 = "0.22"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
+
+# Appels (Linux) : WebKitGTK a WebRTC et la caméra coupés par défaut, on les active.
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = { version = "2.0", features = ["v2_38"] }

@@ -1,0 +1,53 @@
+node_modules/
+dist/
+.env
+.env.*
+*.local
+android/.gradle/
+android/app/build/
+android/build/
+android/captures/
+android/local.properties
+android/*.iml
+android/.idea/
+*.apk
+!dist-apk/*.apk
+dist-desktop/
+build/icons/
+secrets/
+
+# Glimium
+Glimium-debug.apk
+src-tauri/target/
+android/app/src/main/assets/public/
+
+# Kit développeurs
+.wrangler/
+.glimium-bot-state.json
+tools/glimium-bot/exemples/*.json
+tools/glimium-bot/animateurs/state/
+
+# Publication (jamais de clé dans le dépôt)
+.publish-stage/
+publication/
+*.jks
+*.keystore
+*.p12
+*.p8
+*.mobileprovision
+key.properties
+
+# Clés signature mises à jour (jamais publier)
+.tauri/
+*.key
+*.key.pub
+
+# Binaires, médias lourds et diagnostics locaux (jamais dans git)
+desktop/
+promo/
+diagnostic/
+**/.glimium-bot-state.json
+*.exe
+*.deb
+*.AppImage
+*.sig

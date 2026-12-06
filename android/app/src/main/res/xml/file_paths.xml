@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pas de path="." sur le stockage externe : ça exposait tout le volume via FileProvider. -->
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="share_cache" path="share/" />
+    <files-path name="share_files" path="share/" />
+    <external-cache-path name="share_ext_cache" path="share/" />
+</paths>

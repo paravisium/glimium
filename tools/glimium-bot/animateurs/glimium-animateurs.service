@@ -1,0 +1,18 @@
+[Unit]
+Description=Glimium — 5 bots animateurs du fil social
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/paravisium/glimium-animateurs
+Environment=TZ=Europe/Paris
+EnvironmentFile=/opt/paravisium/glimium-animateurs/.env
+ExecStart=/usr/bin/node --env-file=/opt/paravisium/glimium-animateurs/.env /opt/paravisium/glimium-animateurs/animateurs/animateurs.mjs
+Restart=always
+RestartSec=10
+User=root
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
