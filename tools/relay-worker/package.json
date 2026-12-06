@@ -1,0 +1,18 @@
+{
+  "name": "glimium-relay-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node --test test.mjs"
+  },
+  "dependencies": {
+    "@noble/curves": "^1.9.7",
+    "@noble/hashes": "^1.8.0"
+  },
+  "devDependencies": {
+    "nostr-tools": "^2.10.0",
+    "wrangler": "^4.0.0"
+  }
+}

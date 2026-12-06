@@ -1,0 +1,218 @@
+{
+  "0.1.43": {
+    "kind": "fix",
+    "title": "Badge de notifications bureau corrigé & installateur Windows signé",
+    "items": [
+      {
+        "type": "fix",
+        "text": "Les notifications système bureau se ferment automatiquement au retour sur la fenêtre (le badge du dock GNOME/Linux ne reste plus bloqué)."
+      },
+      {
+        "type": "fix",
+        "text": "Le fil public ne notifie plus que les mentions et réponses qui te concernent."
+      },
+      {
+        "type": "feature",
+        "text": "Installateur Windows NSIS signé (-setup.exe) avec mises à jour automatiques et WebView2Loader.dll intégré."
+      }
+    ]
+  },
+  "0.1.42": {
+    "kind": "fix",
+    "title": "Correctif reconnexion Linux & fin des notifications en boucle",
+    "items": [
+      {
+        "type": "fix",
+        "text": "Linux & Web : reconnexion automatique des relais au retour de la barre système / veille et garde-fou contre les WebSockets figées."
+      },
+      {
+        "type": "fix",
+        "text": "Fin des notifications en boucle dans la barre système : déduplication stricte des alertes, filtrage des accusés « vu » / « écrit… » et anti-répétition Tauri."
+      }
+    ]
+  },
+  "0.1.41": {
+    "kind": "feature",
+    "title": "Relais officiels Glimium prioritaires (Paravisium & QNZ)",
+    "items": [
+      {
+        "type": "feature",
+        "text": "Ajout des relais officiels wss://relay.paravisium.com et wss://relay.qnz.fr par défaut et en priorité pour des échanges et un fil plus rapides et fiables."
+      }
+    ]
+  },
+  "0.1.40": {
+    "kind": "fix",
+    "title": "Correctif d’affichage des images externes dans le fil",
+    "items": [
+      {
+        "type": "fix",
+        "text": "Suppression de crossOrigin=\"anonymous\" sur les images du fil : les photos externes (RappelConso, GamerPower, sites sans en-tête CORS) s’affichent désormais partout."
+      }
+    ]
+  },
+  "0.1.39": {
+    "kind": "feature",
+    "title": "Vidéos dans le fil, textes repliables & scroll ultra fluide",
+    "items": [
+      {
+        "type": "feature",
+        "text": "Lecture des vidéos directement dans le fil (avec pause automatique au défilement et bouton agrandir)."
+      },
+      {
+        "type": "feature",
+        "text": "Textes longs repliés avec « Voir plus », hashtags cliquables et bouton discret ↑ pour remonter en haut du fil."
+      },
+      {
+        "type": "fix",
+        "text": "Défilement plus fluide (content-visibility, préchargement immédiat des médias et hauteur adaptée sur mobile)."
+      }
+    ]
+  },
+  "0.1.38": {
+    "kind": "fix",
+    "title": "Correctif lecture vidéo sur Android",
+    "items": [
+      {
+        "type": "fix",
+        "text": "Politique no-referrer globale : évite les erreurs HTTP 403 sur les vidéos distantes depuis la WebView Android."
+      },
+      {
+        "type": "fix",
+        "text": "Lancement immédiat de la vidéo dans la lightbox Android au tap sur la vignette."
+      }
+    ]
+  },
+  "0.1.37": {
+    "kind": "feature",
+    "title": "Réponse mise en avant dans le fil & icône lecture sur les vidéos",
+    "items": [
+      {
+        "type": "feature",
+        "text": "Affichage direct de la réponse la plus pertinente sous chaque publication du fil (avec fil vertical reliant les avatars, façon X) et accès rapide à toutes les réponses."
+      },
+      {
+        "type": "feature",
+        "text": "Icône de lecture (▶) centrée par-dessus les vignettes vidéo pour distinguer immédiatement les vidéos des photos."
+      }
+    ]
+  },
+  "0.1.36": {
+    "kind": "fix",
+    "title": "Lecture vidéo dans le fil social avec vignette et lightbox",
+    "items": [
+      {
+        "type": "fix",
+        "text": "Détection séparée de la vignette et de la vidéo MP4 : aperçu propre dans le fil et lecture complète avec contrôles dans la lightbox au clic/tap."
+      },
+      {
+        "type": "fix",
+        "text": "Repli automatique sur la vignette si un flux vidéo distant ne charge pas."
+      }
+    ]
+  },
+  "0.1.35": {
+    "kind": "feature",
+    "title": "Copier/coller, zoom & téléchargement d’images et protection éphémère",
+    "items": [
+      {
+        "type": "feature",
+        "text": "Sélection et copie en 1 clic des textes et liens partout (messages privés, groupes, réseau social et fils de discussion)."
+      },
+      {
+        "type": "feature",
+        "text": "Visionneuse d’images avec zoom (100 % à 400 %, molette, pincement, double-clic, déplacement) et bouton Télécharger."
+      },
+      {
+        "type": "security",
+        "text": "Messages et médias éphémères : protection anti-copie/coller et anti-téléchargement activée automatiquement."
+      }
+    ]
+  },
+  "0.1.34": {
+    "kind": "fix",
+    "title": "Grosse baisse CPU sur bureau Linux / WebKit",
+    "items": [
+      {
+        "type": "fix",
+        "text": "Suppression des repaints infinis 60 fps (pastille réseau, flamme du logo et canvas média hors écran) qui poussaient WebKitWebProcess et GNOME Shell."
+      },
+      {
+        "type": "fix",
+        "text": "Mise en pause complète des animations et timers quand la fenêtre bureau est réduite dans la barre système."
+      },
+      {
+        "type": "fix",
+        "text": "Fin du re-rendu complet de la messagerie toutes les secondes lorsqu’aucun message éphémère n’est en cours."
+      }
+    ]
+  },
+  "0.1.33": {
+    "kind": "fix",
+    "title": "Correctif définitif du gel PIN Linux après mise à jour",
+    "items": [
+      {
+        "type": "fix",
+        "text": "AppImage Linux : embarque les plugins GStreamer audio/média (appsrc, autoaudiosink, pulse/pipewire) — fin du crash WebKitWebProcess au 1er clic sur le PIN."
+      },
+      {
+        "type": "fix",
+        "text": "L’audio (AudioContext) ne s’initialise plus sur l’écran de verrouillage PIN."
+      },
+      {
+        "type": "feature",
+        "text": "Fenêtre de notification des mises à jour avec résumé condensé (sécurité, nouveautés, correctifs)."
+      }
+    ]
+  },
+  "0.1.32": {
+    "kind": "feature",
+    "title": "Notifications de mise à jour intégrées",
+    "items": [
+      {
+        "type": "feature",
+        "text": "Fenêtre de notification dans l’appli dès qu’une nouvelle version sort, avec résumé condensé (sécurité, nouveautés, correctifs)."
+      },
+      {
+        "type": "security",
+        "text": "Durcissement complet : clé privée jamais stockée hors du PIN Android, zéro fuite IP WebRTC publique, coffre scrypt + clé de données unique."
+      },
+      {
+        "type": "fix",
+        "text": "Navigation Messages / Groupes séparée et panneau Apparence / Langue entièrement corrigé."
+      }
+    ]
+  },
+  "0.1.31": {
+    "kind": "security",
+    "title": "Correctifs d’audit de sécurité global",
+    "items": [
+      {
+        "type": "security",
+        "text": "Android : clé secrète gardée uniquement en RAM et effacée au verrouillage ; écran verrouillé isolé pendant les appels."
+      },
+      {
+        "type": "security",
+        "text": "Essaim média sans fuite IP WebRTC publique ; mode fantôme verrouillé en natif ; relais TURN par contact."
+      },
+      {
+        "type": "security",
+        "text": "Coffre scrypt + clé de données unique (changer de PIN garde tous les messages lisibles) et filtre réseau local renforcé."
+      }
+    ]
+  },
+  "0.1.30": {
+    "kind": "fix",
+    "title": "Interface Apparence et navigation Messages / Groupes",
+    "items": [
+      {
+        "type": "fix",
+        "text": "Correction complète du sélecteur de langue, des couleurs et de l’interrupteur des sons dans Apparence."
+      },
+      {
+        "type": "fix",
+        "text": "Passer de Messages à Groupes (et inversement) n’affiche plus la conversation de l’autre onglet."
+      }
+    ]
+  }
+}

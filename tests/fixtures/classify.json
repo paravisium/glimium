@@ -1,0 +1,759 @@
+{
+  "about": "classify(rumeur) → {type, display, legacy, ttl, fx?, emoji?, targets?}",
+  "cases": [
+    {
+      "note": "Texte",
+      "rumor": {
+        "kind": 14,
+        "content": "Bonjour",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "text",
+        "display": "bubble",
+        "legacy": false,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "Texte vide",
+      "rumor": {
+        "kind": 14,
+        "content": "  ",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "text",
+        "display": "none",
+        "legacy": false,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "Texte éphémère 60 s",
+      "rumor": {
+        "kind": 14,
+        "content": "Lis vite",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "ttl",
+            "60"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "text",
+        "display": "bubble",
+        "legacy": false,
+        "ttl": 60
+      }
+    },
+    {
+      "note": "ttl non autorisé ignoré",
+      "rumor": {
+        "kind": 14,
+        "content": "x",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "ttl",
+            "42"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "text",
+        "display": "bubble",
+        "legacy": false,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "Wizz (nouveau)",
+      "rumor": {
+        "kind": 14,
+        "content": "⚡ Wizz !",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "fx",
+            "wizz"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "effect",
+        "display": "line",
+        "legacy": false,
+        "ttl": 0,
+        "fx": "wizz"
+      }
+    },
+    {
+      "note": "Effet inconnu",
+      "rumor": {
+        "kind": 14,
+        "content": "??",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "fx",
+            "nuke"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "unknown",
+        "display": "none",
+        "legacy": false,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "Fichier kind 15",
+      "rumor": {
+        "kind": 15,
+        "content": "https://blob.exemple.org/abababababababababababababababababababababababababababababababab",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "file-type",
+            "image/jpeg"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "file",
+        "display": "bubble",
+        "legacy": false,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "Réaction",
+      "rumor": {
+        "kind": 7,
+        "content": "🔥",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "e",
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          ],
+          [
+            "k",
+            "14"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "reaction",
+        "display": "none",
+        "legacy": false,
+        "ttl": 0,
+        "emoji": "🔥",
+        "targets": [
+          "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        ]
+      }
+    },
+    {
+      "note": "Suppression",
+      "rumor": {
+        "kind": 5,
+        "content": "",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "e",
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "delete",
+        "display": "none",
+        "legacy": false,
+        "ttl": 0,
+        "targets": [
+          "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        ]
+      }
+    },
+    {
+      "note": "Profil privé",
+      "rumor": {
+        "kind": 0,
+        "content": "{\"name\":\"Léo\"}",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "profile",
+        "display": "none",
+        "legacy": false,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "Vu",
+      "rumor": {
+        "kind": 21410,
+        "content": "",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "e",
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "seen",
+        "display": "none",
+        "legacy": false,
+        "ttl": 0,
+        "targets": [
+          "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        ]
+      }
+    },
+    {
+      "note": "En train d’écrire",
+      "rumor": {
+        "kind": 21411,
+        "content": "",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "typing",
+        "display": "none",
+        "legacy": false,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "Fichier en ligne : fiche",
+      "rumor": {
+        "kind": 21415,
+        "content": "{\"mime\":\"image/jpeg\",\"name\":\"a.jpg\",\"bytes\":10,\"parts\":1}",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "fid",
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "inline-file",
+        "display": "none",
+        "legacy": false,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "Fichier en ligne : morceau",
+      "rumor": {
+        "kind": 21416,
+        "content": "QUJD",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "fid",
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          ],
+          [
+            "i",
+            "0"
+          ],
+          [
+            "n",
+            "1"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "inline-part",
+        "display": "none",
+        "legacy": false,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "Appel : offre",
+      "rumor": {
+        "kind": 21420,
+        "content": "{\"type\":\"offer\",\"sdp\":\"v=0\"}",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "call-id",
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          ],
+          [
+            "media",
+            "audio"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "call-offer",
+        "display": "none",
+        "legacy": false,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "Appel : fin",
+      "rumor": {
+        "kind": 21423,
+        "content": "hangup",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "call-id",
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "call-end",
+        "display": "none",
+        "legacy": false,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "Kind inconnu",
+      "rumor": {
+        "kind": 31337,
+        "content": "x",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "unknown",
+        "display": "none",
+        "legacy": false,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "undr msg",
+      "rumor": {
+        "kind": 14,
+        "content": "Salut",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "berid",
+            "msg"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "text",
+        "display": "bubble",
+        "legacy": true,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "undr vu",
+      "rumor": {
+        "kind": 14,
+        "content": "",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "berid",
+            "seen"
+          ],
+          [
+            "e",
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "seen",
+        "display": "none",
+        "legacy": true,
+        "ttl": 0,
+        "targets": [
+          "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        ]
+      }
+    },
+    {
+      "note": "undr en train d’écrire",
+      "rumor": {
+        "kind": 14,
+        "content": "",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "berid",
+            "type"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "typing",
+        "display": "none",
+        "legacy": true,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "undr suppression",
+      "rumor": {
+        "kind": 14,
+        "content": "",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "berid",
+            "del"
+          ],
+          [
+            "e",
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "delete",
+        "display": "none",
+        "legacy": true,
+        "ttl": 0,
+        "targets": [
+          "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        ]
+      }
+    },
+    {
+      "note": "undr réaction",
+      "rumor": {
+        "kind": 14,
+        "content": "",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "berid",
+            "react"
+          ],
+          [
+            "e",
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          ],
+          [
+            "emoji",
+            "🔥"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "reaction",
+        "display": "none",
+        "legacy": true,
+        "ttl": 0,
+        "emoji": "🔥",
+        "targets": [
+          "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        ]
+      }
+    },
+    {
+      "note": "undr wizz",
+      "rumor": {
+        "kind": 14,
+        "content": "",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "berid",
+            "fx"
+          ],
+          [
+            "fx",
+            "wizz"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "effect",
+        "display": "line",
+        "legacy": true,
+        "ttl": 0,
+        "fx": "wizz"
+      }
+    },
+    {
+      "note": "undr fiche fichier",
+      "rumor": {
+        "kind": 14,
+        "content": "{\"mime\":\"image/jpeg\",\"parts\":1}",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "berid",
+            "file"
+          ],
+          [
+            "fid",
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "inline-file",
+        "display": "none",
+        "legacy": true,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "undr morceau",
+      "rumor": {
+        "kind": 14,
+        "content": "QUJD",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "berid",
+            "part"
+          ],
+          [
+            "fid",
+            "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          ],
+          [
+            "i",
+            "0"
+          ],
+          [
+            "n",
+            "1"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "inline-part",
+        "display": "none",
+        "legacy": true,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "undr carte profil",
+      "rumor": {
+        "kind": 14,
+        "content": "{\"name\":\"Léo\"}",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "berid",
+            "face"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "profile",
+        "display": "none",
+        "legacy": true,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "undr appel (jamais fini)",
+      "rumor": {
+        "kind": 14,
+        "content": "",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "berid",
+            "offer"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "ignored",
+        "display": "none",
+        "legacy": true,
+        "ttl": 0
+      }
+    },
+    {
+      "note": "undr marque inconnue",
+      "rumor": {
+        "kind": 14,
+        "content": "x",
+        "tags": [
+          [
+            "p",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          ],
+          [
+            "berid",
+            "bidule"
+          ]
+        ],
+        "pubkey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "created_at": 1790000000
+      },
+      "expect": {
+        "type": "unknown",
+        "display": "none",
+        "legacy": true,
+        "ttl": 0
+      }
+    }
+  ]
+}

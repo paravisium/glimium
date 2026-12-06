@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Glimium — téléchargements</title>
+<style>
+  :root { --ink:#0f0d1f; --ink2:#1b1835; --line:#2c2850; --text:#ecebf5; --mute:#a9a6c4; --gold:#e8c26b; --mint:#6fe0b8; }
+  body{margin:0;font:17px/1.55 system-ui,sans-serif;background:var(--ink);color:var(--text)}
+  .wrap{max-width:42rem;margin:0 auto;padding:48px 24px}
+  h1{font-size:clamp(28px,5vw,40px);margin:0 0 8px}
+  .sub{color:var(--mute);margin:0 0 28px}
+  .card{border:1px solid var(--line);border-radius:16px;padding:20px;background:var(--ink2);margin:0 0 12px}
+  .card h2{margin:0 0 6px;font-size:20px}
+  .card p{margin:0 0 14px;color:var(--mute);font-size:14.5px}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:12px 18px;border-radius:999px;background:var(--gold);color:var(--ink);font-weight:700;text-decoration:none;font-size:15px;border:0}
+  .btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+  .btn.mint{background:color-mix(in srgb,var(--mint) 18%,transparent);color:var(--mint);border:1px solid color-mix(in srgb,var(--mint) 40%,transparent)}
+  a.more{color:var(--gold)}
+  ul{margin:0;padding-left:18px;color:var(--mute);font-size:14.5px}
+  li{margin:6px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Télécharger Glimium</h1>
+  <p class="sub" id="sub">Dernière version sur le canal Paravisium.</p>
+
+  <div class="card">
+    <h2>Android</h2>
+    <p>APK à installer (autorise une fois les sources inconnues). Les mises à jour se vérifient dans l’app.</p>
+    <a class="btn" id="apk" href="Glimium-0.1.26.apk">Télécharger l’APK 0.1.26</a>
+  </div>
+
+  <div class="card">
+    <h2>iPhone / iPad (PWA)</h2>
+    <p>Pas d’APK sur iOS. Ouvre Safari → Partager → <strong>Sur l’écran d’accueil</strong>.</p>
+    <a class="btn mint" href="/presentation.html#ios">Voir le guide iPhone</a>
+  </div>
+
+  <div class="card">
+    <h2>Bureau</h2>
+    <ul id="desk">
+      <li><a class="more" id="linux" href="Glimium_0.1.26_amd64.AppImage">Linux AppImage 0.1.26</a></li>
+      <li><a class="more" id="deb" href="Glimium_0.1.26_amd64.deb">Linux .deb 0.1.26</a></li>
+      <li><a class="more" id="win" href="Glimium_0.1.26_x64-portable.exe">Windows portable 0.1.26</a></li>
+    </ul>
+  </div>
+
+  <p><a class="more" href="/presentation.html">← Page de présentation</a> · <a class="more" href="/">Ouvrir l’app</a></p>
+</div>
+<script>
+fetch('info.json',{cache:'no-store'}).then(r=>r.json()).then(function(i){
+  document.getElementById('sub').textContent = 'Version '+(i.version||'')+(i.notes?' — '+i.notes:'');
+  if(i.apk) document.getElementById('apk').href = i.apk.split('/').pop();
+  if(i.linux){ var a=document.getElementById('linux'); a.href=i.linux.split('/').pop(); }
+  if(i.deb){ var a=document.getElementById('deb'); a.href=i.deb.split('/').pop(); }
+  if(i.windows){ var a=document.getElementById('win'); a.href=i.windows.split('/').pop(); }
+}).catch(function(){});
+</script>
+</body>
+</html>

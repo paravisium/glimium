@@ -1,0 +1,14 @@
+{
+  "name": "glimium-bot",
+  "version": "1.0.0",
+  "description": "Créer un bot pour Glimium (messages privés Nostr chiffrés, wizz, images).",
+  "type": "module",
+  "main": "glimium-bot.mjs",
+  "bin": { "glimium-bot": "glimium-bot.mjs" },
+  "engines": { "node": ">=22" },
+  "license": "MIT",
+  "scripts": {
+    "build": "esbuild src/cli.ts --bundle --platform=node --format=esm --target=node22 --alias:@=../../src --outfile=glimium-bot.mjs --banner:js=\"#!/usr/bin/env node\"",
+    "test": "node --test test.mjs"
+  }
+}

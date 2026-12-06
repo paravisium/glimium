@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr" data-theme="dark" data-style="lueur">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#1A1C22" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Glimium</title>
+    <script>
+      /* Thème appliqué avant l'affichage : pas de flash sombre/clair au démarrage. */
+      try {
+        var p = localStorage.getItem('glimium.theme');
+        var light = p === 'light' || (p !== 'dark' && matchMedia('(prefers-color-scheme: light)').matches);
+        var d = document.documentElement;
+        d.dataset.theme = light ? 'light' : 'dark';
+        var st = localStorage.getItem('glimium.style');
+        d.dataset.style = st || 'lueur';
+        /* Couleurs d'accent déjà calculées au dernier lancement. */
+        var boot = JSON.parse(localStorage.getItem('glimium.boot') || 'null');
+        if (boot && boot.vars && boot.style === d.dataset.style) {
+          var css = ':root:root:root{';
+          for (var k in boot.vars) css += k + ':' + boot.vars[k] + ';';
+          var el = document.createElement('style');
+          el.id = 'glimium-accent-boot';
+          el.textContent = css + '}';
+          document.head.appendChild(el);
+        }
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

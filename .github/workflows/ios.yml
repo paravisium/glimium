@@ -1,0 +1,62 @@
+# Appli iOS SANS Mac : GitHub compile sur ses propres Mac (gratuit pour un dépôt public).
+# Résultat : Glimium-unsigned.ipa, à installer avec AltStore / Sideloadly / SideStore
+# (identifiant Apple gratuit). Mode d'emploi : docs/PUBLIER.md
+name: iOS (IPA non signée)
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Dépendances
+        run: npm install --no-audit --no-fund
+
+      - name: Interface web
+        run: npm run build
+
+      - name: Projet iOS
+        env:
+          GLIMIUM_RELEASE: '1'
+        run: npx cap sync ios
+
+      - name: Compilation (sans signature)
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          [ "$GITHUB_REF_TYPE" = "tag" ] || VERSION="0.0.${GITHUB_RUN_NUMBER}"
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Paquet .ipa
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/Glimium.app
+          zip -qr Glimium-unsigned.ipa Payload
+          ls -la Glimium-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Glimium-iOS
+          path: Glimium-unsigned.ipa
+
+      - name: Joindre à la publication (tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Glimium-unsigned.ipa

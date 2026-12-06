@@ -1,0 +1,16 @@
+# Glimium · relais d'appel. Voir docs/TUTO-RELAIS-APPELS.md
+name = "glimium-turn"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+account_id = "57a21bbd0e419b57e424afaf77dfd77a"
+
+[vars]
+TTL = "43200"
+MAX_PER_HOUR = "30"
+TURN_DAILY_CAP = "500"
+
+# Secrets (jamais dans ce fichier) :
+#   npx wrangler secret put TURN_KEY_ID
+#   npx wrangler secret put TURN_KEY_API_TOKEN
+#   npx wrangler secret put ALLOWED_PUBKEYS   (clés hex autorisées, séparées par des virgules ;
+#                                            absent = refus. En secret pour ne pas publier tes contacts.)
