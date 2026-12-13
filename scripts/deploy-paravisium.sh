@@ -4,11 +4,11 @@
 #   bash scripts/deploy-paravisium.sh           # www + code stub
 #   bash scripts/deploy-paravisium.sh --glimium # + rebuild web app Glimium
 #
-# Cible : CT 120 Paravisium — root@192.168.1.120:/opt/paravisium
+# Cible : CT 100 — root@192.168.1.51:/opt/paravisium (sert aussi le contenu éditorial ex-laconfrerie.org via /opt/vpn-hub/sites/laconfrerie)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-HOST="${PARAVISIUM_LXC_HOST:-root@192.168.1.120}"
-KEY="${PARAVISIUM_LXC_KEY:-$HOME/.ssh/id_ed25519}"
+HOST="${PARAVISIUM_LXC_HOST:-root@192.168.1.51}"
+KEY="${PARAVISIUM_LXC_KEY:-$HOME/.ssh/laconfrerie_lxc100}"
 REMOTE="/opt/paravisium"
 SSH=(ssh -i "$KEY" -o BatchMode=yes "$HOST")
 RSYNC=(rsync -az -e "ssh -i $KEY -o BatchMode=yes")
@@ -52,22 +52,6 @@ if [[ "${1:-}" == "--glimium" ]]; then
   # Conserver releases si déjà présentes
   "${SSH[@]}" "mkdir -p $REMOTE/sites/glimium/releases"
 fi
-
-# Migrer l’ancien glimium vpn-hub → /opt/paravisium si présent
-"${SSH[@]}" "
-  if [[ -d /opt/vpn-hub/sites/glimium ]] && [[ ! -f $REMOTE/sites/glimium/index.html || -n '${1:-}' ]]; then
-    rsync -a /opt/vpn-hub/sites/glimium/releases/ $REMOTE/sites/glimium/releases/ 2>/dev/null || true
-  fi
-  if [[ -d /opt/vpn-hub/sites/glimium && ! -f $REMOTE/sites/glimium/index.html ]]; then
-    rsync -a --exclude releases /opt/vpn-hub/sites/glimium/ $REMOTE/sites/glimium/
-  fi
-"
-
-info "Arrêt ancienne stack vpn-hub glimium (si présente)…"
-"${SSH[@]}" "cd /opt/vpn-hub && docker compose stop nginx-glimium cf-paravisium-web 2>/dev/null || true
-  docker rm -f nginx-glimium cf-paravisium-web 2>/dev/null || true
-  # Remet compose vpn-hub sans les services glimium (backup déjà fait)
-  true"
 
 info "Permissions lecture nginx…"
 "${SSH[@]}" "chmod -R u=rwX,go=rX $REMOTE/sites"

@@ -198,11 +198,10 @@ describe('sécurité', () => {
     assert.match(msgs, /const ephemeral = Boolean\(m\.ttl \|\| m\.expiresAt\)/);
     assert.match(msgs, /discret-bubble is-ephemeral/);
     assert.match(msgs, /canCopyText = !ephemeral/);
-    assert.match(msgs, /canDownloadMedia = !ephemeral/);
+    assert.match(msgs, /canDownloadMedia = m\.type === 'media'/);
     assert.match(msgs, /onCopy=\{blockEphemeralCopy\}/);
     assert.match(msgs, /noDownload=\{viewer\.noDownload\}/);
-    assert.match(msgs, /controlsList=\{ephemeral \? 'nodownload/);
-    assert.match(msgs, /téléchargement bloqué/);
+    assert.match(msgs, /controlsList="nodownload"/);
 
     const note = readFileSync('src/features/feed/NoteCard.tsx', 'utf8');
     assert.match(note, /label: 'Copier le texte'/);
@@ -220,5 +219,20 @@ describe('sécurité', () => {
 
     const mainTsx = readFileSync('src/main.tsx', 'utf8');
     assert.match(mainTsx, /closest\?\.\('\.lightbox'\)/);
+  });
+
+  it('photo de groupe (anti-SVG / anti-tracking IP), bornes media_save Rust et sonde Orbot loopback', () => {
+    const groups = readFileSync('src/store/groups.ts', 'utf8');
+    assert.match(groups, /GROUP_PIC_RE = \/\^data:image\\\/\(jpeg\|jpg\|png\|webp\|gif\|avif\);base64,/);
+    assert.doesNotMatch(groups, /startsWith\('https:\/\/'\)/);
+
+    const rust = readFileSync('src-tauri/src/main.rs', 'utf8');
+    assert.match(rust, /MAX_MEDIA_SESSIONS/);
+    assert.match(rust, /MAX_MEDIA_BYTES/);
+    assert.match(rust, /sanitize_filename/);
+
+    const ghost = readFileSync('android/app/src/main/java/app/glimium/GhostPlugin.java', 'utf8');
+    assert.match(ghost, /isOrbotProxyListening/);
+    assert.match(ghost, /InetSocketAddress\("127\.0\.0\.1", DEFAULT_HTTP_PORT\)/);
   });
 });

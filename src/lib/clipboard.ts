@@ -2,7 +2,51 @@
  * Presse-papiers, sélection de texte et téléchargement de médias.
  * Fonctionne sur navigateur, bureau Tauri (WebKitGTK/WebView2) et mobile Capacitor.
  */
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { splitLinks } from '@/ui/rich-text';
+
+interface MediaSavePluginApi {
+  begin(opts: { filename: string; mime: string }): Promise<{ id: string }>;
+  chunk(opts: { id: string; data: string }): Promise<void>;
+  finish(opts: { id: string }): Promise<{ ok: boolean; filename: string }>;
+}
+
+const GlimiumMediaSave = registerPlugin<MediaSavePluginApi>('GlimiumMediaSave');
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let bin = '';
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + step));
+  }
+  return btoa(bin);
+}
+
+async function saveOnAndroidNative(blob: Blob, filename: string): Promise<boolean> {
+  const mime = (blob.type || 'application/octet-stream').split(';')[0].trim();
+  const { id } = await GlimiumMediaSave.begin({ filename, mime });
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  const chunkSize = 512 * 1024; // 512 Ko par morceau
+  for (let off = 0; off < buf.length; off += chunkSize) {
+    const slice = buf.subarray(off, Math.min(buf.length, off + chunkSize));
+    await GlimiumMediaSave.chunk({ id, data: bytesToBase64(slice) });
+  }
+  await GlimiumMediaSave.finish({ id });
+  return true;
+}
+
+async function saveOnTauriNative(blob: Blob, filename: string): Promise<boolean> {
+  const { invoke } = await import('@tauri-apps/api/core');
+  const id = await invoke<string>('media_save_begin', { filename });
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  const chunkSize = 512 * 1024; // 512 Ko par morceau
+  for (let off = 0; off < buf.length; off += chunkSize) {
+    const slice = buf.subarray(off, Math.min(buf.length, off + chunkSize));
+    await invoke('media_save_chunk', { id, data: bytesToBase64(slice) });
+  }
+  await invoke('media_save_finish', { id });
+  return true;
+}
 
 /** Vrai si l'utilisateur vient de sélectionner du texte (évite qu'un clic d'ouverture n'efface la sélection). */
 export function hasActiveSelection(): boolean {
@@ -107,6 +151,23 @@ function triggerDownload(href: string, filename: string, openBlank = false): voi
  */
 export async function downloadMedia(src: string, name?: string): Promise<boolean> {
   if (!src || typeof document === 'undefined') return false;
+  const isAndroidNative = Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+  const isTauriDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
+
+  if (isAndroidNative || isTauriDesktop) {
+    try {
+      const res = await fetch(src);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const filename = safeFileName(src, name, blob.type);
+      return isAndroidNative
+        ? await saveOnAndroidNative(blob, filename)
+        : await saveOnTauriNative(blob, filename);
+    } catch {
+      return false;
+    }
+  }
+
   if (src.startsWith('blob:') || src.startsWith('data:')) {
     const mime = src.startsWith('data:') ? src.slice(5, src.indexOf(';')) : undefined;
     triggerDownload(src, safeFileName(src, name, mime));

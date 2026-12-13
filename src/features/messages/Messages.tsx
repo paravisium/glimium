@@ -28,6 +28,7 @@ import { useCall } from '@/store/call';
 import { formatVoiceTime, MAX_VOICE_MS, useVoiceRec, VoicePlayer } from '@/ui/voice';
 import { Lightbox } from '@/ui/lightbox';
 import { copyText, downloadMedia, firstUrl, hasActiveSelection } from '@/lib/clipboard';
+import { encodeAvatar } from '@/lib/persona';
 
 function parsePubkey(raw: string): string | null {
   const v = raw.trim();
@@ -51,8 +52,18 @@ function preview(m?: ChatMsg): string {
   return m.text;
 }
 
-/** Petite pastille ronde pour un groupe (pas de pubkey, donc pas d'avatar réseau). */
-function GroupAvatar({ size = 36 }: { size?: number }) {
+/** Pastille ronde pour un groupe (photo choisie par un admin, ou icône par défaut). */
+function GroupAvatar({ size = 36, picture, name }: { size?: number; picture?: string; name?: string }) {
+  if (picture) {
+    return (
+      <img
+        src={picture}
+        alt={name || 'Groupe'}
+        className="group-avatar shrink-0 rounded-full bg-panel object-cover"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
   const iconClass = size >= 56 ? 'h-8 w-8' : size >= 44 ? 'h-6 w-6' : 'h-5 w-5';
   return (
     <span
@@ -238,7 +249,7 @@ function PendingInviteRow({
 }) {
   return (
     <div className="person-row pending-invite" style={{ cursor: 'default' }}>
-      <GroupAvatar size={48} />
+      <GroupAvatar size={48} picture={invite.picture} name={invite.name} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[16px] font-bold">{invite.name}</span>
         <span className="status-line block truncate">{t('group.pending.from', { name })}</span>
@@ -301,7 +312,7 @@ function GroupRow({
   const lastName = last && !last.mine ? displayName(profiles[last.from], last.from) : null;
   return (
     <button type="button" onClick={onOpen} className="person-row">
-      <GroupAvatar size={48} />
+      <GroupAvatar size={48} picture={row.group.picture} name={row.group.name} />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">
           <span className="flex min-w-0 items-center gap-1.5">
@@ -327,7 +338,9 @@ function CreateGroupSheet({ onClose, onCreated }: { onClose: () => void; onCreat
   const [name, setName] = useState('');
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
+  const [picture, setPicture] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const picRef = useRef<HTMLInputElement>(null);
 
   const candidates = useMemo(() => {
     const set = new Set<string>(follows);
@@ -352,7 +365,7 @@ function CreateGroupSheet({ onClose, onCreated }: { onClose: () => void; onCreat
     setBusy(true);
     try {
       // chat.createGroup = écriture locale + annonce add-member à chaque membre (sinon ils ne voient rien)
-      const key = await useChat.getState().createGroup(name, picked);
+      const key = await useChat.getState().createGroup(name, picked, picture);
       toast(t('group.created'));
       onCreated(key);
     } catch {
@@ -366,14 +379,42 @@ function CreateGroupSheet({ onClose, onCreated }: { onClose: () => void; onCreat
     <div className="chat-menu" role="dialog" aria-label={t('group.new.title')}>
       <div className="chat-confirm">
         <strong>{t('group.new.title')}</strong>
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          placeholder={t('group.name.placeholder')}
-          aria-label={t('group.name.placeholder')}
-          maxLength={80}
-          className="field"
-        />
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => picRef.current?.click()}
+            className="relative shrink-0 rounded-full"
+            aria-label="Choisir une photo de groupe"
+            title="Choisir une photo de groupe"
+          >
+            <GroupAvatar size={56} picture={picture} name={name} />
+            <span className="absolute right-0 bottom-0 grid h-6 w-6 place-items-center rounded-full bg-brass text-on-brass ring-2 ring-panel">
+              <Icon name="cam" className="h-3.5 w-3.5" />
+            </span>
+          </button>
+          <input
+            ref={picRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (!f) return;
+              void encodeAvatar(f, 160)
+                .then(setPicture)
+                .catch(() => toast('Photo illisible'));
+            }}
+          />
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder={t('group.name.placeholder')}
+            aria-label={t('group.name.placeholder')}
+            maxLength={80}
+            className="field flex-1"
+          />
+        </div>
         <p className="status-line">{t('group.members.hint')}</p>
         <div className="search">
           <Icon name="search" />
@@ -427,6 +468,7 @@ function GroupInfoSheet({ group, onClose, onLeft }: { group?: GroupInfo; onClose
   const [invites, setInvites] = useState<InviteRow[]>([]);
   const [newInvite, setNewInvite] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const picRef = useRef<HTMLInputElement>(null);
   const amAdmin = group ? useGroups.getState().isAdmin(group.key, self) : false;
   const members = group ? rosterOf(group, self) : [];
 
@@ -455,8 +497,46 @@ function GroupInfoSheet({ group, onClose, onLeft }: { group?: GroupInfo; onClose
   return (
     <div className="chat-menu" role="dialog" aria-label={t('group.info.title')}>
       <div className="chat-confirm group-info-sheet">
-        <strong>{group?.name || t('group.untitled')}</strong>
-        <p className="status-line">{t('group.memberCount', { n: members.length })}</p>
+        <div className="flex flex-col items-center gap-2">
+          {amAdmin && group ? (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => picRef.current?.click()}
+                className="relative rounded-full"
+                aria-label="Changer la photo du groupe"
+                title="Changer la photo du groupe"
+              >
+                <GroupAvatar size={72} picture={group.picture} name={group.name} />
+                <span className="absolute right-0 bottom-0 grid h-7 w-7 place-items-center rounded-full bg-brass text-on-brass ring-2 ring-panel">
+                  <Icon name="cam" className="h-3.5 w-3.5" />
+                </span>
+              </button>
+              <input
+                ref={picRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!f || !group) return;
+                  setBusy(true);
+                  void encodeAvatar(f, 160)
+                    .then((pic) => useChat.getState().setGroupPicture(group.key, pic))
+                    .then(() => toast('Photo du groupe mise à jour'))
+                    .catch(() => toast('Impossible de changer la photo'))
+                    .finally(() => setBusy(false));
+                }}
+              />
+            </>
+          ) : (
+            <GroupAvatar size={72} picture={group?.picture} name={group?.name} />
+          )}
+          <strong>{group?.name || t('group.untitled')}</strong>
+          <p className="status-line">{t('group.memberCount', { n: members.length })}</p>
+        </div>
 
         <div className="group-pick-list">
           {members.map((p) => {
@@ -874,7 +954,7 @@ function Conversation({ peer, onBack }: { peer: string; onBack: () => void }) {
           <Icon name="back" className="h-5 w-5" />
         </button>
         <button type="button" onClick={() => (isGroup ? setGroupInfoOpen(true) : void openPerson(peer))} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-          {isGroup ? <GroupAvatar size={38} /> : <Avatar pubkey={peer} picture={profiles[peer]?.picture} name={name} size={38} />}
+          {isGroup ? <GroupAvatar size={38} picture={group?.picture} name={name} /> : <Avatar pubkey={peer} picture={profiles[peer]?.picture} name={name} size={38} />}
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-1.5">
               <span className="min-w-0 truncate text-[16px] font-bold">{name}</span>
@@ -1040,7 +1120,7 @@ function Conversation({ peer, onBack }: { peer: string; onBack: () => void }) {
         </p>
         {visibleMsgs.length === 0 ? (
           <div className="empty" style={{ paddingTop: 24 }}>
-            {isGroup ? <GroupAvatar size={64} /> : <Avatar pubkey={peer} picture={profiles[peer]?.picture} name={name} size={64} />}
+            {isGroup ? <GroupAvatar size={64} picture={group?.picture} name={name} /> : <Avatar pubkey={peer} picture={profiles[peer]?.picture} name={name} size={64} />}
             <h2>{t('chat.hello.title', { name })}</h2>
             <p>{isGroup ? t('group.hello.body') : t('chat.hello.body')}</p>
           </div>
@@ -1297,7 +1377,7 @@ function Bubble({
   const ephemeral = Boolean(m.ttl || m.expiresAt);
   const link = !ephemeral && m.type === 'text' ? firstUrl(m.text) : null;
   const canCopyText = !ephemeral && m.type === 'text' && Boolean(m.text.trim());
-  const canDownloadMedia = !ephemeral && m.type === 'media' && Boolean(m.media?.url);
+  const canDownloadMedia = m.type === 'media' && Boolean(m.media?.url);
   const reacts = Object.entries(m.reacts).filter(([, e]) => e);
   const left = m.expiresAt ? Math.max(0, Math.ceil((m.expiresAt - Date.now()) / 1000)) : 0;
   const status =
@@ -1348,7 +1428,7 @@ function Bubble({
             stranger={stranger && !m.mine}
             mine={m.mine}
             ephemeral={ephemeral}
-            onZoom={(src, video, mediaName) => onZoom(src, video, mediaName, ephemeral)}
+            onZoom={(src, video, mediaName) => onZoom(src, video, mediaName, false)}
           />
         ) : (
           <span className="bubble-text"><RichText text={m.text} ephemeral={ephemeral} /></span>
@@ -1470,12 +1550,15 @@ function Media({
   // Joue l’apparition une seule fois, pour une photo arrivée pendant cette session.
   const fresh = freshMedia.has(id);
   const isImage = media.mime.startsWith('image/') || media.mime === 'application/octet-stream';
-  const blockSave = ephemeral
-    ? (e: React.SyntheticEvent) => {
-        e.preventDefault();
-        toast('Téléchargement bloqué (message éphémère)');
-      }
-    : undefined;
+  const blockSave = undefined;
+  const triggerSave = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!media.url) return;
+    void downloadMedia(media.url, media.name).then((ok) => {
+      toast(ok ? 'Téléchargé' : 'Téléchargement impossible');
+    });
+  };
   if (!media.url && media.needsTap && !media.progress) {
     return (
       <span className="file-progress">
@@ -1541,16 +1624,24 @@ function Media({
   }
   if (mine && media.mime.startsWith('video/')) {
     return (
-      <video
-        src={media.url}
-        controls
-        playsInline
-        controlsList={ephemeral ? 'nodownload noplaybackrate' : undefined}
-        disablePictureInPicture={ephemeral}
-        onContextMenu={blockSave}
-        onClick={(e) => e.stopPropagation()}
-        className="bubble-img"
-      />
+      <div className="flex flex-col gap-1.5">
+        <video
+          src={media.url}
+          controls
+          playsInline
+          controlsList="nodownload"
+          onClick={(e) => e.stopPropagation()}
+          className="bubble-img"
+        />
+        <button
+          type="button"
+          onClick={triggerSave}
+          className="inline-flex items-center justify-center gap-1.5 self-end rounded-lg bg-black/25 px-2.5 py-1 text-xs font-medium text-inherit hover:bg-black/40"
+        >
+          <Icon name="download" className="h-3.5 w-3.5" />
+          Télécharger
+        </button>
+      </div>
     );
   }
   if (media.mime.startsWith('image/')) {
@@ -1570,14 +1661,13 @@ function Media({
             onZoom(media.url!, false, media.name);
           }}
           onContextMenu={blockSave}
-          onDragStart={ephemeral ? (e) => e.preventDefault() : undefined}
         >
           <RevealImage
             src={media.url}
             alt={media.name || 'Photo'}
             className="bubble-img"
             animate={fresh}
-            noSave={ephemeral}
+            noSave={false}
             onDone={() => freshMedia.delete(id)}
           />
         </span>
@@ -1587,16 +1677,24 @@ function Media({
   if (media.mime.startsWith('video/')) {
     return (
       <SafeMedia src={media.url} video cacheKey={media.cacheKey} stranger={stranger} compact onShown={shown}>
-        <video
-          src={media.url}
-          controls
-          playsInline
-          controlsList={ephemeral ? 'nodownload noplaybackrate' : undefined}
-          disablePictureInPicture={ephemeral}
-          onContextMenu={blockSave}
-          onClick={(e) => e.stopPropagation()}
-          className="bubble-img"
-        />
+        <div className="flex flex-col gap-1.5">
+          <video
+            src={media.url}
+            controls
+            playsInline
+            controlsList="nodownload"
+            onClick={(e) => e.stopPropagation()}
+            className="bubble-img"
+          />
+          <button
+            type="button"
+            onClick={triggerSave}
+            className="inline-flex items-center justify-center gap-1.5 self-end rounded-lg bg-black/25 px-2.5 py-1 text-xs font-medium text-inherit hover:bg-black/40"
+          >
+            <Icon name="download" className="h-3.5 w-3.5" />
+            Télécharger
+          </button>
+        </div>
       </SafeMedia>
     );
   }
@@ -1605,22 +1703,14 @@ function Media({
       <audio
         src={media.url}
         controls
-        controlsList={ephemeral ? 'nodownload' : undefined}
         onContextMenu={blockSave}
         onClick={(e) => e.stopPropagation()}
         className="bubble-audio"
       />
     );
   }
-  if (ephemeral) {
-    return (
-      <span className="bubble-text" onContextMenu={blockSave}>
-        ⏳ 📎 {media.name || 'Fichier'} (téléchargement bloqué)
-      </span>
-    );
-  }
   return (
-    <a href={media.url} download={media.name || 'fichier'} className="bubble-text underline" onClick={(e) => e.stopPropagation()}>
+    <a href={media.url} download={media.name || 'fichier'} className="bubble-text underline" onClick={triggerSave}>
       📎 {media.name || 'Fichier'}
     </a>
   );

@@ -970,6 +970,13 @@ html.win-hidden *::after {
   animation: pop 0.45s var(--ease-spring);
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-brass) 53%, transparent));
 }
+.note-actions button.is-reposted {
+  color: var(--color-moss);
+}
+.note-actions button.is-reposted svg {
+  animation: pop 0.45s var(--ease-spring);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-moss) 55%, transparent));
+}
 .note-actions button.is-danger {
   color: var(--color-ember-light);
 }

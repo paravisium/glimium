@@ -94,6 +94,7 @@ export interface GroupRow {
   id: string;
   gid: string;
   name: string;
+  picture?: string;
   /** Membres actuels, hors moi-même. */
   members: string[];
   admins: string[];

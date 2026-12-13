@@ -7,13 +7,13 @@
 #   bash scripts/publier-sur-lxc.sh --avec-bureau  # + AppImage/deb signés (clé Tauri)
 #   bash scripts/publier-sur-lxc.sh --avec-windows # + exe depuis desktop/ (manuel, pas de clé)
 #
-# Prérequis : clé SSH → root@192.168.1.120 (CT 120 Paravisium)
+# Prérequis : clé SSH → root@192.168.1.51 (CT 100, LXC commun La Confrérie + Paravisium)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
 V="$(node -p "require('./package.json').version")"
-HOST="${GLIMIUM_LXC_HOST:-root@192.168.1.120}"
-KEY="${GLIMIUM_LXC_KEY:-$HOME/.ssh/id_ed25519}"
+HOST="${GLIMIUM_LXC_HOST:-root@192.168.1.51}"
+KEY="${GLIMIUM_LXC_KEY:-$HOME/.ssh/laconfrerie_lxc100}"
 REMOTE="/opt/paravisium/sites/glimium"
 ORIGIN="https://glimium.paravisium.com"
 SSH=(ssh -i "$KEY" -o BatchMode=yes "$HOST")

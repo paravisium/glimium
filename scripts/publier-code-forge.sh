@@ -2,8 +2,8 @@
 # code.paravisium.com : page d’accueil + lien GitHub (plus de sources hébergées ici).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-HOST="${PARAVISIUM_LXC_HOST:-root@192.168.1.120}"
-KEY="${PARAVISIUM_LXC_KEY:-$HOME/.ssh/id_ed25519}"
+HOST="${PARAVISIUM_LXC_HOST:-root@192.168.1.51}"
+KEY="${PARAVISIUM_LXC_KEY:-$HOME/.ssh/laconfrerie_lxc100}"
 REMOTE="/opt/paravisium/sites/code"
 SSH=(ssh -i "$KEY" -o BatchMode=yes "$HOST")
 

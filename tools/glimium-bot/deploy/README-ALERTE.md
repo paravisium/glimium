@@ -2,7 +2,7 @@
 
 Remplace les notifications Telegram de `boncoin/veille.py`.
 
-## Sur le LXC (CT 120)
+## Sur le LXC (CT 100, `192.168.1.51`)
 
 ```bash
 # Node 22 si besoin (NodeSource) puis :
@@ -20,14 +20,14 @@ Le npub du bot s’affiche au démarrage. Dans Glimium : cherche / écris à ce 
 Dans `boncoin/config.env` :
 
 ```
-GLIMIUM_NOTIFY_URL=http://192.168.1.120:8788/notify
+GLIMIUM_NOTIFY_URL=http://192.168.1.51:8789/notify
 GLIMIUM_NOTIFY_TOKEN=…même jeton que sur le LXC…
 ```
 
 Test :
 
 ```bash
-curl -sS -X POST http://192.168.1.120:8788/notify \
+curl -sS -X POST http://192.168.1.51:8789/notify \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"text":"test alerte Glimium"}'

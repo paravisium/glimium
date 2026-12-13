@@ -51,7 +51,7 @@
       'ios.note': 'Notifications : iOS 16.4 ou plus, après avoir ouvert l’app depuis l’icône d’accueil.',
       'ios.open': 'Ouvrir Glimium dans Safari',
       'foot.left': 'Glimium · édité par <a href="https://paravisium.com/">Paravisium</a> · gratuit, sans pub',
-      'foot.code': 'GitHub', 'foot.org': 'Association',
+      'foot.code': 'GitHub', 'foot.org': 'Paravisium',
       'nav.wizz': 'Wizz', 'nav.net': 'Réseau', 'try': 'Touche un wizz 👇',
       w1: 'Messages chiffrés', w2: '15 wizz', w3: 'Appels vidéo', w4: 'Groupes', w5: 'Fil social', w6: 'Code de panique',
       'demo.name': 'Léa', 'demo.status': 'en ligne · chiffré', 'demo.input': 'Message chiffré…',
@@ -107,7 +107,7 @@
       'ios.note': 'Notifications: iOS 16.4+, after opening the app from the Home Screen icon.',
       'ios.open': 'Open Glimium in Safari',
       'foot.left': 'Glimium · by <a href="https://paravisium.com/">Paravisium</a> · free, no ads',
-      'foot.code': 'GitHub', 'foot.org': 'Foundation',
+      'foot.code': 'GitHub', 'foot.org': 'Paravisium',
       'nav.wizz': 'Wizz', 'nav.net': 'Network', 'try': 'Tap a wizz 👇',
       w1: 'Encrypted messages', w2: '15 wizzes', w3: 'Video calls', w4: 'Groups', w5: 'Social feed', w6: 'Panic code',
       'demo.name': 'Lea', 'demo.status': 'online · encrypted', 'demo.input': 'Encrypted message…',
@@ -137,7 +137,7 @@
     'cta.loading': 'Cargando la última versión…', 'cta.ver': 'Última versión: ',
     'feats.title': 'Qué hace Glimium', 'feats.intro': 'Todo está cifrado de extremo a extremo. Tus claves permanecen en tu dispositivo.',
     'ios.title': 'Instalar en iPhone (PWA)', 'ios.open': 'Abrir Glimium en Safari',
-    'foot.code': 'Código', 'foot.org': 'Asociación'
+    'foot.code': 'Código', 'foot.org': 'Paravisium'
   });
   base.pt = Object.assign({}, base.en, {
     title: 'Glimium — mensagens e rede social que ninguém pode cortar',
@@ -146,7 +146,7 @@
     lede: 'Mensagens cifradas, grupos, wizzes, chamadas, feed social e bots. Sem empresa no meio, sem servidor central. Android, iPhone (Safari → ecrã inicial), Linux e Windows.',
     'cta.apk': 'Transferir Android (APK)', 'cta.ios': 'Instalar no iPhone (PWA)', 'cta.web': 'Abrir no navegador',
     'feats.title': 'O que o Glimium faz', 'ios.title': 'Instalar no iPhone (PWA)',
-    'foot.code': 'Código', 'foot.org': 'Associação'
+    'foot.code': 'Código', 'foot.org': 'Paravisium'
   });
   base.de = Object.assign({}, base.en, {
     title: 'Glimium — Messaging und soziales Netz, das niemand abschalten kann',
@@ -155,7 +155,7 @@
     lede: 'Verschlüsselte Nachrichten, Gruppen, Wizzes, Anrufe, Feed und Bots. Keine Firma dazwischen, kein Zentralserver. Android, iPhone (Safari → Home-Bildschirm), Linux und Windows.',
     'cta.apk': 'Android laden (APK)', 'cta.ios': 'Auf iPhone installieren (PWA)', 'cta.web': 'Im Browser öffnen',
     'feats.title': 'Was Glimium kann', 'ios.title': 'Auf dem iPhone installieren (PWA)',
-    'foot.code': 'Code', 'foot.org': 'Verein'
+    'foot.code': 'Code', 'foot.org': 'Paravisium'
   });
   base.it = Object.assign({}, base.en, {
     title: 'Glimium — messaggistica e social che nessuno può spegnere',
@@ -163,77 +163,77 @@
     h1: 'I tuoi messaggi e la tua rete, che <em>nessuno</em> può tagliare.',
     'cta.apk': 'Scarica Android (APK)', 'cta.ios': 'Installa su iPhone (PWA)', 'cta.web': 'Apri nel browser',
     'feats.title': 'Cosa fa Glimium', 'ios.title': 'Installa su iPhone (PWA)',
-    'foot.code': 'Codice', 'foot.org': 'Associazione'
+    'foot.code': 'Codice', 'foot.org': 'Paravisium'
   });
   base.nl = Object.assign({}, base.en, {
     title: 'Glimium — berichten en sociaal netwerk dat niemand kan afsluiten',
     'nav.dl': 'Download', 'nav.feats': 'Functies', 'nav.open': 'App openen',
     h1: 'Jouw berichten en netwerk — die <em>niemand</em> kan afsnijden.',
     'cta.apk': 'Android downloaden (APK)', 'cta.ios': 'Op iPhone installeren (PWA)',
-    'feats.title': 'Wat Glimium doet', 'foot.org': 'Stichting'
+    'feats.title': 'Wat Glimium doet', 'foot.org': 'Paravisium'
   });
   base.pl = Object.assign({}, base.en, {
     title: 'Glimium — komunikator i sieć, której nikt nie wyłączy',
     'nav.dl': 'Pobierz', 'nav.feats': 'Funkcje', 'nav.open': 'Otwórz aplikację',
     h1: 'Twoje wiadomości i sieć, których <em>nikt</em> nie odetnie.',
     'cta.apk': 'Pobierz Androida (APK)', 'cta.ios': 'Zainstaluj na iPhonie (PWA)',
-    'feats.title': 'Co robi Glimium', 'foot.org': 'Stowarzyszenie'
+    'feats.title': 'Co robi Glimium', 'foot.org': 'Paravisium'
   });
   base.ru = Object.assign({}, base.en, {
     title: 'Glimium — мессенджер и соцсеть, которые никто не отключит',
     'nav.dl': 'Скачать', 'nav.feats': 'Функции', 'nav.open': 'Открыть приложение',
     h1: 'Твои сообщения и сеть, которые <em>никто</em> не обрежет.',
     'cta.apk': 'Скачать Android (APK)', 'cta.ios': 'Установить на iPhone (PWA)',
-    'feats.title': 'Что умеет Glimium', 'foot.code': 'Код', 'foot.org': 'Ассоциация'
+    'feats.title': 'Что умеет Glimium', 'foot.code': 'Код', 'foot.org': 'Paravisium'
   });
   base.uk = Object.assign({}, base.en, {
     title: 'Glimium — месенджер і соцмережа, які ніхто не вимкне',
     'nav.dl': 'Завантажити', 'nav.feats': 'Функції', 'nav.open': 'Відкрити застосунок',
     h1: 'Твої повідомлення і мережа, які <em>ніхто</em> не відріже.',
     'cta.apk': 'Завантажити Android (APK)', 'cta.ios': 'Встановити на iPhone (PWA)',
-    'feats.title': 'Що вміє Glimium', 'foot.org': 'Асоціація'
+    'feats.title': 'Що вміє Glimium', 'foot.org': 'Paravisium'
   });
   base.ar = Object.assign({}, base.en, {
     title: 'Glimium — مراسلة وشبكة لا يستطيع أحد قطعها',
     'nav.dl': 'تنزيل', 'nav.feats': 'الميزات', 'nav.open': 'فتح التطبيق',
     h1: 'رسائلك وشبكتك التي لا يستطيع <em>أحد</em> قطعها.',
     'cta.apk': 'تنزيل أندرويد (APK)', 'cta.ios': 'التثبيت على الآيفون (PWA)',
-    'feats.title': 'ماذا يفعل Glimium', 'foot.code': 'الشيفرة', 'foot.org': 'الجمعية'
+    'feats.title': 'ماذا يفعل Glimium', 'foot.code': 'الشيفرة', 'foot.org': 'Paravisium'
   });
   base.tr = Object.assign({}, base.en, {
     title: 'Glimium — kimsenin kesemeyeceği mesajlaşma ve sosyal ağ',
     'nav.dl': 'İndir', 'nav.feats': 'Özellikler', 'nav.open': 'Uygulamayı aç',
     h1: 'Mesajların ve ağın — <em>kimse</em> kesemez.',
     'cta.apk': 'Android indir (APK)', 'cta.ios': 'iPhone’a kur (PWA)',
-    'feats.title': 'Glimium ne yapar', 'foot.org': 'Dernek'
+    'feats.title': 'Glimium ne yapar', 'foot.org': 'Paravisium'
   });
   base.zh = Object.assign({}, base.en, {
     title: 'Glimium — 无人能切断的消息与社交网络',
     'nav.dl': '下载', 'nav.feats': '功能', 'nav.open': '打开应用',
     h1: '你的消息与网络，<em>无人</em>能切断。',
     'cta.apk': '下载 Android（APK）', 'cta.ios': '在 iPhone 上安装（PWA）',
-    'feats.title': 'Glimium 能做什么', 'foot.code': '源码', 'foot.org': '协会'
+    'feats.title': 'Glimium 能做什么', 'foot.code': '源码', 'foot.org': 'Paravisium'
   });
   base.ja = Object.assign({}, base.en, {
     title: 'Glimium — 誰にも止められないメッセージとソーシャル',
     'nav.dl': 'ダウンロード', 'nav.feats': '機能', 'nav.open': 'アプリを開く',
     h1: 'あなたのメッセージとネットワークを、<em>誰も</em>断ち切れない。',
     'cta.apk': 'Androidをダウンロード（APK）', 'cta.ios': 'iPhoneにインストール（PWA）',
-    'feats.title': 'Glimiumでできること', 'foot.code': 'ソース', 'foot.org': '協会'
+    'feats.title': 'Glimiumでできること', 'foot.code': 'ソース', 'foot.org': 'Paravisium'
   });
   base.ko = Object.assign({}, base.en, {
     title: 'Glimium — 아무도 끊을 수 없는 메시지와 소셜',
     'nav.dl': '다운로드', 'nav.feats': '기능', 'nav.open': '앱 열기',
     h1: '당신의 메시지와 네트워크를 <em>아무도</em> 끊을 수 없습니다.',
     'cta.apk': 'Android 다운로드 (APK)', 'cta.ios': 'iPhone에 설치 (PWA)',
-    'feats.title': 'Glimium이 하는 일', 'foot.org': '협회'
+    'feats.title': 'Glimium이 하는 일', 'foot.org': 'Paravisium'
   });
   base.hi = Object.assign({}, base.en, {
     title: 'Glimium — संदेश और सोशल नेटवर्क जिसे कोई काट नहीं सकता',
     'nav.dl': 'डाउनलोड', 'nav.feats': 'सुविधाएँ', 'nav.open': 'ऐप खोलें',
     h1: 'आपके संदेश और नेटवर्क — जिन्हें <em>कोई</em> काट नहीं सकता।',
     'cta.apk': 'Android डाउनलोड (APK)', 'cta.ios': 'iPhone पर इंस्टॉल (PWA)',
-    'feats.title': 'Glimium क्या करता है', 'foot.org': 'संस्था'
+    'feats.title': 'Glimium क्या करता है', 'foot.org': 'Paravisium'
   });
 
   function detect() {

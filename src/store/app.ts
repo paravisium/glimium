@@ -66,6 +66,7 @@ import { ghostOn } from '@/lib/ghost';
 import {
   hydrateProfiles,
   hydrateReactions,
+  hydrateReposts,
   hydrateReplies,
   ingestEvent,
   purgeForeignNotes,
@@ -73,6 +74,8 @@ import {
   isDeleted,
   likedBy,
   reactionCount,
+  repostCount,
+  repostedBy,
   refreshMutes,
   replyCount,
   replyIdsOf,
@@ -121,6 +124,8 @@ export interface NoteView {
   trust: TrustDistance;
   likes: number;
   liked: boolean;
+  reposts: number;
+  reposted: boolean;
   replies: number;
   /** Note d’origine, si c’est un partage (kind 6). */
   original?: NoteView;
@@ -170,6 +175,7 @@ interface AppState {
   webauthnOk: boolean;
   weights: RankWeights;
   composeOpen: boolean;
+  quoteTarget: NoteView | null;
   studioOpen: boolean;
   studioIntent: 'gallery' | 'camera' | null;
   profileOpen: boolean;
@@ -206,6 +212,7 @@ interface AppState {
   setPinPair: (pin: string, duress: string) => Promise<void>;
   setDuressAlertDelay: (delayS: DuressAlertDelayS) => Promise<void>;
   toggleCompose: (v?: boolean) => void;
+  openQuote: (note: NoteView) => void;
   toggleStudio: (v?: boolean, intent?: 'gallery' | 'camera' | null) => void;
   toggleProfile: (v?: boolean) => void;
   openPerson: (pubkey: string) => Promise<void>;
@@ -271,6 +278,8 @@ function patchNoteCounts(n: NoteView, self: string | null): NoteView {
     ...n,
     likes: reactionCount(n.event.id),
     liked: likedBy(n.event.id, self),
+    reposts: repostCount(n.event.id),
+    reposted: repostedBy(n.event.id, self),
     replies: replyCount(n.event.id),
     original: n.original ? patchNoteCounts(n.original, self) : n.original,
     quoted: n.quoted ? patchNoteCounts(n.quoted, self) : n.quoted,
@@ -313,6 +322,7 @@ async function warmLocalCaches(): Promise<void> {
     }
     await hydrateDeletions();
     await hydrateReactions();
+    await hydrateReposts();
     await hydrateReplies();
     await startBatteryGovernor();
     await refreshMutes();
@@ -462,12 +472,16 @@ async function attachOriginals(views: NoteView[]): Promise<NoteView[]> {
   const want = new Set<string>();
   const embedded = new Map<string, StoredEvent>();
   for (const v of views) {
-    if (v.event.kind !== 6) continue;
-    const id = originalIdOfRepost(v.event.tags);
-    const parsed = parseRepostedEvent(v.event.content);
-    if (parsed && !isDeleted(parsed.id, parsed.pubkey)) embedded.set(parsed.id, { ...parsed, score: 0, seen_at: 0 });
-    if (id) want.add(id);
-    else if (parsed) want.add(parsed.id);
+    if (v.event.kind === 6) {
+      const id = originalIdOfRepost(v.event.tags);
+      const parsed = parseRepostedEvent(v.event.content);
+      if (parsed && !isDeleted(parsed.id, parsed.pubkey)) embedded.set(parsed.id, { ...parsed, score: 0, seen_at: 0 });
+      if (id) want.add(id);
+      else if (parsed) want.add(parsed.id);
+    } else if (v.event.kind === 1) {
+      const qId = v.event.tags.find((t) => t[0] === 'q')?.[1];
+      if (qId && qId !== v.event.id) want.add(qId);
+    }
   }
   if (!want.size) return views;
   const ids = [...want];
@@ -493,15 +507,23 @@ async function attachOriginals(views: NoteView[]): Promise<NoteView[]> {
   const nested = await viewsForEvents([...found.values()]);
   const nmap = new Map(nested.map((n) => [n.event.id, n]));
   return views.map((v) => {
-    if (v.event.kind !== 6) return v;
-    const id = originalIdOfRepost(v.event.tags) ?? parseRepostedEvent(v.event.content)?.id;
-    const original = id ? nmap.get(id) : undefined;
-    if (!original) return v;
-    const ctxId = isReplyNote(original.event.kind, original.event.tags)
-      ? rootId(original.event.tags) || parentId(original.event.tags)
-      : null;
-    const quoted = ctxId && ctxId !== original.event.id ? nmap.get(ctxId) : undefined;
-    return { ...v, original, quoted };
+    if (v.event.kind === 6) {
+      const id = originalIdOfRepost(v.event.tags) ?? parseRepostedEvent(v.event.content)?.id;
+      const original = id ? nmap.get(id) : undefined;
+      if (!original) return v;
+      const ctxId = isReplyNote(original.event.kind, original.event.tags)
+        ? rootId(original.event.tags) || parentId(original.event.tags)
+        : null;
+      const quoted = ctxId && ctxId !== original.event.id ? nmap.get(ctxId) : undefined;
+      return { ...v, original, quoted };
+    }
+    if (v.event.kind === 1) {
+      const qId = v.event.tags.find((t) => t[0] === 'q')?.[1];
+      const quoted = qId && qId !== v.event.id ? nmap.get(qId) : undefined;
+      if (!quoted) return v;
+      return { ...v, quoted };
+    }
+    return v;
   });
 }
 
@@ -579,6 +601,8 @@ function toView(event: StoredEvent, profile: ProfileRow | undefined, self: strin
     trust: trustOf(event.pubkey),
     likes: reactionCount(event.id),
     liked: likedBy(event.id, self),
+    reposts: repostCount(event.id),
+    reposted: repostedBy(event.id, self),
     replies: replyCount(event.id),
   };
 }
@@ -839,6 +863,7 @@ function onLiveEvent(event: NostrEvent) {
       requestCountPatch();
       return;
     }
+    if (event.kind === 6) requestCountPatch();
     if (event.kind === 1 || event.kind === 6 || event.kind === 42 || event.kind === 5) requestFeedReload();
   });
 }
@@ -983,6 +1008,7 @@ export const useApp = create<AppStatePrivate>((set, get) => ({
   webauthnOk: false,
   weights: { ...defaultWeights },
   composeOpen: false,
+  quoteTarget: null,
   studioOpen: false,
   studioIntent: null,
   profileOpen: false,
@@ -1444,7 +1470,7 @@ export const useApp = create<AppStatePrivate>((set, get) => ({
       });
       const interactions = get().interactions + 1;
       await setMeta('interactions', interactions);
-      set({ interactions, composeOpen: false, publishing: false });
+      set({ interactions, composeOpen: false, quoteTarget: null, publishing: false });
       await get().reloadFeed();
     } catch (err) {
       set({ publishing: false, error: err instanceof Error ? err.message : 'publication impossible' });
@@ -1592,7 +1618,11 @@ export const useApp = create<AppStatePrivate>((set, get) => ({
     set({ pinReady: true });
   },
 
-  toggleCompose: (v) => set({ composeOpen: v ?? !get().composeOpen }),
+  toggleCompose: (v) => {
+    const open = v ?? !get().composeOpen;
+    set({ composeOpen: open, quoteTarget: open ? get().quoteTarget : null });
+  },
+  openQuote: (note) => set({ composeOpen: true, quoteTarget: note }),
   toggleStudio: (v, intent) => {
     const open = v ?? !get().studioOpen;
     set({
@@ -1895,6 +1925,7 @@ export const useApp = create<AppStatePrivate>((set, get) => ({
     const interactions = get().interactions + 1;
     await setMeta('interactions', interactions);
     set({ interactions });
+    requestCountPatch();
     await get().reloadFeed();
   },
 

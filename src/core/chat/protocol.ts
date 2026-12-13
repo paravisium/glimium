@@ -74,7 +74,7 @@ export const GID_TAG = 'gid';
 /** Tag de sujet (fil façon forum) sur un message texte normal — réutilise le tag standard `t`. */
 export const TOPIC_TAG = 't';
 
-export type GroupControlAction = 'add-member' | 'remove-member' | 'set-admin' | 'unset-admin' | 'create-topic' | 'join-request';
+export type GroupControlAction = 'add-member' | 'remove-member' | 'set-admin' | 'unset-admin' | 'create-topic' | 'set-picture' | 'join-request';
 
 export interface GroupControl {
   action: GroupControlAction;
@@ -82,6 +82,8 @@ export interface GroupControl {
   /** Membres actuels (après l'action), moi compris — présent pour add/remove-member. */
   members?: string[];
   name?: string;
+  /** Photo de profil du groupe (data URL compressée ou URL https). */
+  picture?: string;
   /** Pubkey ciblée par set-admin/unset-admin. */
   pubkey?: string;
   topic?: string;
@@ -91,7 +93,13 @@ export interface GroupControl {
 
 export function isGroupControlAction(v: unknown): v is GroupControlAction {
   return (
-    v === 'add-member' || v === 'remove-member' || v === 'set-admin' || v === 'unset-admin' || v === 'create-topic' || v === 'join-request'
+    v === 'add-member' ||
+    v === 'remove-member' ||
+    v === 'set-admin' ||
+    v === 'unset-admin' ||
+    v === 'create-topic' ||
+    v === 'set-picture' ||
+    v === 'join-request'
   );
 }
 

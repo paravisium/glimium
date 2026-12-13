@@ -132,7 +132,8 @@ interface ChatState {
    * Crée le groupe en local puis annonce le premier `add-member` à chaque membre
    * (sinon les autres appareils n’ont aucune entrée et ne voient jamais le groupe).
    */
-  createGroup: (name: string, members: string[]) => Promise<string>;
+  createGroup: (name: string, members: string[], picture?: string) => Promise<string>;
+  setGroupPicture: (key: string, picture: string) => Promise<void>;
   /** Ajoute un membre (admin uniquement) — §5.2 : nouveau chapitre chiffré, même fil affiché. */
   addMember: (key: string, pubkey: string) => Promise<void>;
   /** Retire un membre (admin uniquement) : il ne recevra plus rien à partir de maintenant. */
@@ -1083,8 +1084,8 @@ export const useChat = create<ChatState>((set, get) => ({
     void import('@/core/crypto/data-seal').then(({ setSealedMeta }) => setSealedMeta('chat.vanish', vanish));
   },
 
-  createGroup: async (name, members) => {
-    const key = useGroups.getState().createGroup(name, members);
+  createGroup: async (name, members, picture) => {
+    const key = useGroups.getState().createGroup(name, members, picture);
     const group = useGroups.getState().groups[key];
     if (!group) throw new Error('createGroup: groupe introuvable après écriture locale');
     // Premier contact réseau : sans ça, PC / autres téléphones n’ont jamais l’entrée `groups`.
@@ -1094,8 +1095,20 @@ export const useChat = create<ChatState>((set, get) => ({
       gid: group.gid,
       members: membersIncludingSelf(others),
       name: group.name,
+      ...(group.picture ? { picture: group.picture } : {}),
     });
     return key;
+  },
+
+  setGroupPicture: async (key, picture) => {
+    const group = useGroups.getState().groups[key];
+    if (!group || !useGroups.getState().isAdmin(key)) return;
+    useGroups.getState().setPicture(key, picture);
+    await sendGroupControl(othersOf(group), {
+      action: 'set-picture',
+      gid: group.gid,
+      picture,
+    });
   },
 
   addMember: async (key, pubkey) => {
@@ -1108,6 +1121,7 @@ export const useChat = create<ChatState>((set, get) => ({
       gid: group.gid,
       members: membersIncludingSelf(others),
       name: group.name,
+      ...(group.picture ? { picture: group.picture } : {}),
     });
   },
 
@@ -1136,6 +1150,7 @@ export const useChat = create<ChatState>((set, get) => ({
       gid: group.gid,
       members: membersIncludingSelf(others),
       name: group.name,
+      ...(group.picture ? { picture: group.picture } : {}),
     });
   },
 

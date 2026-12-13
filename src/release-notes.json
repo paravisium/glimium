@@ -1,4 +1,126 @@
 {
+  "0.2.8": {
+    "kind": "security",
+    "title": "Détection fiable d'Orbot sur Android & durcissement sécurité",
+    "items": [
+      {
+        "type": "fix",
+        "text": "Android (mode fantôme) : détection directe d'Orbot via sonde locale sur le port fixe 127.0.0.1:8118 (ne reste plus bloqué sur « Activer Orbot » sur Android 14+ / Orbot 17+)."
+      },
+      {
+        "type": "security",
+        "text": "Audit sécurité : photos de groupe restreintes aux data URLs raster chiffrées E2E (anti-SVG / anti-tracking IP) et limites strictes sur la sauvegarde média Tauri (256 Mo / 8 sessions max)."
+      }
+    ]
+  },
+  "0.2.7": {
+    "kind": "feat",
+    "title": "Citations de publications, icône Republier colorée & photo de profil de groupe",
+    "items": [
+      {
+        "type": "feat",
+        "text": "Fil social : le bouton Republier propose désormais « Republier » ou « Citer » (avec aperçu de la publication citée), et son icône change de couleur avec compteur dès que tu republies ou cites."
+      },
+      {
+        "type": "feat",
+        "text": "Groupes : tu peux maintenant choisir une photo de profil à la création du groupe ou la modifier depuis ses infos (propagée en chiffré aux membres)."
+      }
+    ]
+  },
+  "0.2.6": {
+    "kind": "fix",
+    "title": "Téléchargement vidéo natif sur Linux/Windows & autorisé en mode éphémère",
+    "items": [
+      {
+        "type": "fix",
+        "text": "Bureau (Linux & Windows) : les vidéos, photos et fichiers s'enregistrent désormais directement dans le dossier Téléchargements via Tauri natif (contournement WebKitGTK/WebView2)."
+      },
+      {
+        "type": "fix",
+        "text": "Messages privés : ajout d'un bouton Télécharger dédié sous chaque vidéo et levée du blocage de téléchargement sur les médias en mode éphémère."
+      }
+    ]
+  },
+  "0.2.5": {
+    "kind": "fix",
+    "title": "Téléchargement natif des vidéos, photos et fichiers sur Android",
+    "items": [
+      {
+        "type": "fix",
+        "text": "Android : le bouton Télécharger enregistre désormais réellement les vidéos (dans Films/Glimium), photos (Images/Glimium) et fichiers (Téléchargements/Glimium) via MediaStore natif, y compris pour les vidéos chiffrées en DM."
+      }
+    ]
+  },
+  "0.2.4": {
+    "kind": "fix",
+    "title": "Menu ⋯ corrigé au premier plan & livraison DM garantie sur les relais prioritaires",
+    "items": [
+      {
+        "type": "fix",
+        "text": "Le menu « ⋯ » (Copier, Supprimer, Signaler…) s'affiche désormais en portail au-dessus de toutes les cartes, sans jamais être coupé par le post suivant."
+      },
+      {
+        "type": "fix",
+        "text": "Les messages privés incluent systématiquement les relais prioritaires Glimium (relay.paravisium.com & relay.qnz.fr) même si un contact avait une ancienne liste de relais en cache."
+      }
+    ]
+  },
+  "0.2.3": {
+    "kind": "fix",
+    "title": "Retour au protocole standard Nostr (identifiants npub, DM et relais rétablis)",
+    "items": [
+      {
+        "type": "fix",
+        "text": "Retour au protocole standard Nostr (NIP-17 / NIP-44 / npub) pour retrouver immédiatement tous tes contacts, messages privés, wizz et bots."
+      }
+    ]
+  },
+  "0.2.2": {
+    "kind": "feature",
+    "title": "Migration automatique des anciens contacts & bots vers GPv1",
+    "items": [
+      {
+        "type": "feature",
+        "text": "Chaque appareil et bot relie cryptographiquement son ancien ID Nostr à sa nouvelle identité post-quantique glim1… : les anciennes conversations et tous tes bots continuent de fonctionner automatiquement sans rien recopier."
+      }
+    ]
+  },
+  "0.2.1": {
+    "kind": "fix",
+    "title": "Correctif envoi DM & wizz GPv1 (KeyBundle auto-annoncé + race rapide)",
+    "items": [
+      {
+        "type": "fix",
+        "text": "Annonce automatique du KeyBundle post-quantique dès l'ouverture de chaque nœud GPv1 (les DM et wizz partent immédiatement)."
+      },
+      {
+        "type": "fix",
+        "text": "Accusé instantané dès qu'un nœud GPv1 répond (ne bloque plus 8 s si un nœud secondaire est lent)."
+      },
+      {
+        "type": "fix",
+        "text": "Message clair si le destinataire n'est pas encore passé sur Glimium 0.2 (ancien compte Nostr sans clé PQ)."
+      }
+    ]
+  },
+  "0.2.0": {
+    "kind": "feature",
+    "title": "Glimium Protocol v1 — Protocole natif hybride post-quantique",
+    "items": [
+      {
+        "type": "security",
+        "text": "Nouvelles identités natives glim1… signées en hybride post-quantique (Ed25519 + ML-DSA-65)."
+      },
+      {
+        "type": "security",
+        "text": "Messagerie privée (DM & groupes) en PQ-X3DH (X25519 + ML-KEM-768) + Double Ratchet avec ré-encapsulation post-quantique, boîtes aux lettres aveugles et padding 256 octets."
+      },
+      {
+        "type": "feature",
+        "text": "Nouveaux nœuds GPv1 ultra-fluides (gp1.paravisium.com & gp2.qnz.fr) avec synchronisation différentielle par curseur."
+      }
+    ]
+  },
   "0.1.43": {
     "kind": "fix",
     "title": "Badge de notifications bureau corrigé & installateur Windows signé",

@@ -30,6 +30,7 @@ import { emitSafety } from '@/core/safety/bus';
 const repliesByNote = new Map<string, Set<string>>();
 const zaps = new Map<string, number>();
 const likesByNote = new Map<string, Map<string, { at: number; plus: boolean }>>();
+const repostsByNote = new Map<string, Set<string>>();
 /** id de note → pubkey de l’auteur qui a demandé la suppression (NIP-09). */
 const deletedBy = new Map<string, string>();
 let mutes = new Set<string>();
@@ -50,6 +51,7 @@ export function forgetEvent(id: string): void {
   repliesByNote.delete(id);
   for (const set of repliesByNote.values()) set.delete(id);
   likesByNote.delete(id);
+  repostsByNote.delete(id);
   zaps.delete(id);
 }
 
@@ -108,6 +110,39 @@ export function likedBy(id: string, pubkey?: string | null): boolean {
 export async function hydrateReactions(): Promise<void> {
   const evs = await db.events.where('kind').equals(7).sortBy('created_at');
   for (const ev of evs) applyReaction(ev);
+}
+
+export function applyRepost(event: { id?: string; kind?: number; pubkey: string; content?: string; tags: string[][] }): void {
+  if (event.id && isDeleted(event.id, event.pubkey)) return;
+  let target: string | undefined;
+  if (event.kind === 6) {
+    target = event.tags.find((t) => t[0] === 'e')?.[1] ?? (event.content ? parseRepostedEvent(event.content)?.id : undefined);
+  } else if (event.kind === 1) {
+    target = event.tags.find((t) => t[0] === 'q')?.[1];
+  }
+  if (!target) return;
+  let s = repostsByNote.get(target);
+  if (!s) {
+    s = new Set();
+    repostsByNote.set(target, s);
+  }
+  s.add(event.pubkey);
+}
+
+export function repostCount(id: string): number {
+  return repostsByNote.get(id)?.size ?? 0;
+}
+
+export function repostedBy(id: string, pubkey?: string | null): boolean {
+  if (!pubkey) return false;
+  return repostsByNote.get(id)?.has(pubkey) ?? false;
+}
+
+export async function hydrateReposts(): Promise<void> {
+  const evs = await db.events.where('kind').anyOf([1, 6]).toArray();
+  for (const ev of evs) {
+    if (ev.kind === 6 || ev.tags.some((t) => t[0] === 'q')) applyRepost(ev);
+  }
 }
 
 function rememberReply(noteId: string, replyId: string): void {
@@ -303,6 +338,7 @@ export async function ingestEvent(event: NostrEvent): Promise<ChatEvent | null> 
     if (target) zaps.set(target, (zaps.get(target) ?? 0) + 1);
   }
   if (event.kind === 6) {
+    applyRepost(event);
     const embedded = parseRepostedEvent(event.content);
     let nestedOk = false;
     if (embedded && embedded.id !== event.id && (embedded.kind === 1 || embedded.kind === 42) && embedded.sig) {
@@ -317,6 +353,17 @@ export async function ingestEvent(event: NostrEvent): Promise<ChatEvent | null> 
       const orig = event.tags.find((t) => t[0] === 'e')?.[1];
       if (orig && !(await db.events.get(orig))) {
         void relayHub.get({ ids: [orig] }).then((ev) => {
+          if (ev) void ingestEvent(ev);
+        });
+      }
+    }
+  }
+  if (event.kind === 1) {
+    const qId = event.tags.find((t) => t[0] === 'q')?.[1];
+    if (qId) {
+      applyRepost(event);
+      if (!(await db.events.get(qId))) {
+        void relayHub.get({ ids: [qId] }).then((ev) => {
           if (ev) void ingestEvent(ev);
         });
       }

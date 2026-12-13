@@ -257,18 +257,26 @@ export class Relay extends DurableObject {
     /** Limite de débit par IP (survit aux reconnexions WebSocket). */
     this.ipHits = new Map();
     ctx.blockConcurrencyWhile(async () => {
-      this.sql.exec(`CREATE TABLE IF NOT EXISTS events (
-        id TEXT PRIMARY KEY, pubkey TEXT NOT NULL, kind INTEGER NOT NULL, created_at INTEGER NOT NULL,
-        expiration INTEGER, d TEXT, raw TEXT NOT NULL)`);
-      this.sql.exec('CREATE INDEX IF NOT EXISTS ev_kind_time ON events(kind, created_at)');
-      this.sql.exec('CREATE INDEX IF NOT EXISTS ev_author_time ON events(pubkey, created_at)');
-      this.sql.exec('CREATE INDEX IF NOT EXISTS ev_time ON events(created_at)');
-      this.sql.exec('CREATE INDEX IF NOT EXISTS ev_exp ON events(expiration) WHERE expiration IS NOT NULL');
-      this.sql.exec('CREATE TABLE IF NOT EXISTS tags (event_id TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL)');
-      this.sql.exec('CREATE INDEX IF NOT EXISTS tag_lookup ON tags(name, value)');
-      this.sql.exec('CREATE INDEX IF NOT EXISTS tag_event ON tags(event_id)');
-      this.sql.exec('CREATE TABLE IF NOT EXISTS subs (conn TEXT NOT NULL, sub TEXT NOT NULL, filters TEXT NOT NULL, PRIMARY KEY (conn, sub))');
-      if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + 3600_000);
+      const hasTables = this.sql
+        .exec("SELECT name FROM sqlite_master WHERE type='table' AND name='events'")
+        .toArray().length > 0;
+      if (!hasTables) {
+        this.sql.exec(`CREATE TABLE IF NOT EXISTS events (
+          id TEXT PRIMARY KEY, pubkey TEXT NOT NULL, kind INTEGER NOT NULL, created_at INTEGER NOT NULL,
+          expiration INTEGER, d TEXT, raw TEXT NOT NULL)`);
+        this.sql.exec('CREATE INDEX IF NOT EXISTS ev_kind_time ON events(kind, created_at)');
+        this.sql.exec('CREATE INDEX IF NOT EXISTS ev_author_time ON events(pubkey, created_at)');
+        this.sql.exec('CREATE INDEX IF NOT EXISTS ev_time ON events(created_at)');
+        this.sql.exec('CREATE INDEX IF NOT EXISTS ev_exp ON events(expiration) WHERE expiration IS NOT NULL');
+        this.sql.exec('CREATE TABLE IF NOT EXISTS tags (event_id TEXT NOT NULL, name TEXT NOT NULL, value TEXT NOT NULL)');
+        this.sql.exec('CREATE INDEX IF NOT EXISTS tag_lookup ON tags(name, value)');
+        this.sql.exec('CREATE INDEX IF NOT EXISTS tag_event ON tags(event_id)');
+      }
+      try {
+        if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + 3600_000);
+      } catch {
+        /* quota d'écriture atteint temporairement : on laisse les lectures/WebSockets fonctionner */
+      }
     });
   }
 
@@ -280,21 +288,49 @@ export class Relay extends DurableObject {
     const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim() || 'unknown';
     const host = new URL(request.url).host.toLowerCase();
     this.ctx.acceptWebSocket(server, [conn]);
-    server.serializeAttachment({ conn, ip, host, challenge, authed: null, minute: 0, n: 0 });
+    server.serializeAttachment({ conn, ip, host, challenge, authed: null, minute: 0, n: 0, subs: {} });
     if (this.cfg.authRequired) this.send(server, ['AUTH', challenge]);
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  /** Reconstruit les abonnements depuis les pièces jointes WebSocket (0 écriture SQLite). */
   loadSubs() {
     if (this.subs) return this.subs;
     this.subs = new Map();
-    const live = new Set(this.ctx.getWebSockets().map((ws) => ws.deserializeAttachment()?.conn));
-    for (const row of this.sql.exec('SELECT conn, sub, filters FROM subs')) {
-      if (!live.has(row.conn)) continue;
-      if (!this.subs.has(row.conn)) this.subs.set(row.conn, new Map());
-      this.subs.get(row.conn).set(row.sub, JSON.parse(row.filters));
+    for (const ws of this.ctx.getWebSockets()) {
+      const att = ws.deserializeAttachment();
+      if (!att?.conn) continue;
+      const mine = new Map();
+      if (att.subs && typeof att.subs === 'object') {
+        for (const [subId, filters] of Object.entries(att.subs)) {
+          if (Array.isArray(filters)) mine.set(subId, filters);
+        }
+      }
+      this.subs.set(att.conn, mine);
     }
     return this.subs;
+  }
+
+  persistSubsAttachment(ws, meta, mine) {
+    // Priorise les abonnements DM (kind 1059) et les petits filtres pour qu'ils survivent toujours à l'hibernation CF (limite 2048 o).
+    const entries = [...mine.entries()].sort(([, a], [, b]) => {
+      const aDm = a.some((f) => f.kinds?.includes(1059)) ? 0 : 1;
+      const bDm = b.some((f) => f.kinds?.includes(1059)) ? 0 : 1;
+      if (aDm !== bDm) return aDm - bDm;
+      return JSON.stringify(a).length - JSON.stringify(b).length;
+    });
+    const kept = {};
+    for (const [subId, filters] of entries) {
+      const next = { ...kept, [subId]: filters };
+      if (JSON.stringify({ ...meta, subs: next }).length <= 1950) {
+        kept[subId] = filters;
+      }
+    }
+    try {
+      ws.serializeAttachment({ ...meta, subs: kept });
+    } catch {
+      /* pièce jointe trop grande : gardé en mémoire */
+    }
   }
 
   send(ws, msg) {
@@ -319,8 +355,11 @@ export class Relay extends DurableObject {
     if (type === 'EVENT') return this.onEvent(ws, meta, msg[1]);
     if (type === 'REQ' || type === 'COUNT') return this.onReq(ws, meta, type, msg[1], msg.slice(2));
     if (type === 'CLOSE') {
-      this.sql.exec('DELETE FROM subs WHERE conn = ? AND sub = ?', meta.conn, String(msg[1]));
-      this.loadSubs().get(meta.conn)?.delete(String(msg[1]));
+      const mine = this.loadSubs().get(meta.conn);
+      if (mine) {
+        mine.delete(String(msg[1]));
+        this.persistSubsAttachment(ws, meta, mine);
+      }
       return;
     }
     if (type === 'AUTH') return this.onAuth(ws, meta, msg[1]);
@@ -389,21 +428,27 @@ export class Relay extends DurableObject {
     if (this.sql.exec('SELECT 1 FROM events WHERE id = ?', ev.id).toArray().length) return this.send(ws, ['OK', ev.id, true, 'duplicate: déjà reçu']);
 
     if (!isEphemeral(ev.kind)) {
-      if (ev.kind === 5) this.applyDeletion(ev);
-      if (isReplaceable(ev.kind) || isAddressable(ev.kind)) {
-        const d = isAddressable(ev.kind) ? dTag(ev) : null;
-        const older = this.sql
-          .exec(
-            `SELECT id, created_at FROM events WHERE pubkey = ? AND kind = ? AND ${d === null ? 'd IS NULL' : 'd = ?'}`,
-            ...(d === null ? [ev.pubkey, ev.kind] : [ev.pubkey, ev.kind, d]),
-          )
-          .toArray();
-        if (older.some((o) => o.created_at > ev.created_at || (o.created_at === ev.created_at && o.id < ev.id))) {
-          return this.send(ws, ['OK', ev.id, true, 'duplicate: une version plus récente existe']);
+      try {
+        if (ev.kind === 5) this.applyDeletion(ev);
+        if (isReplaceable(ev.kind) || isAddressable(ev.kind)) {
+          const d = isAddressable(ev.kind) ? dTag(ev) : null;
+          const older = this.sql
+            .exec(
+              `SELECT id, created_at FROM events WHERE pubkey = ? AND kind = ? AND ${d === null ? 'd IS NULL' : 'd = ?'}`,
+              ...(d === null ? [ev.pubkey, ev.kind] : [ev.pubkey, ev.kind, d]),
+            )
+            .toArray();
+          if (older.some((o) => o.created_at > ev.created_at || (o.created_at === ev.created_at && o.id < ev.id))) {
+            return this.send(ws, ['OK', ev.id, true, 'duplicate: une version plus récente existe']);
+          }
+          for (const o of older) this.remove(o.id);
         }
-        for (const o of older) this.remove(o.id);
+        this.store(ev, isAddressable(ev.kind) ? dTag(ev) : null);
+      } catch (e) {
+        // Si le quota quotidien d'écriture SQLite est temporairement atteint, on diffuse quand même en direct !
+        this.broadcast(ev);
+        return this.send(ws, ['OK', ev.id, false, `error: ${String(e?.message || 'stockage indisponible').slice(0, 120)}`]);
       }
-      this.store(ev, isAddressable(ev.kind) ? dTag(ev) : null);
     }
     this.send(ws, ['OK', ev.id, true, '']);
     this.broadcast(ev);
@@ -494,7 +539,7 @@ export class Relay extends DurableObject {
     this.send(ws, ['EOSE', subId]);
     mine.set(subId, filters);
     subs.set(meta.conn, mine);
-    this.sql.exec('INSERT OR REPLACE INTO subs (conn, sub, filters) VALUES (?, ?, ?)', meta.conn, subId, JSON.stringify(filters));
+    this.persistSubsAttachment(ws, meta, mine);
   }
 
   broadcast(ev) {
@@ -513,7 +558,6 @@ export class Relay extends DurableObject {
   forget(ws) {
     const conn = ws.deserializeAttachment()?.conn;
     if (!conn) return;
-    this.sql.exec('DELETE FROM subs WHERE conn = ?', conn);
     this.loadSubs().delete(conn);
   }
 
@@ -530,22 +574,23 @@ export class Relay extends DurableObject {
     this.forget(ws);
   }
 
-  /** Ménage horaire : expirés (NIP-40), vieux messages, abonnements orphelins. */
+  /** Ménage horaire : expirés (NIP-40), vieux messages. */
   async alarm() {
-    const t = now();
-    const old = t - this.cfg.retentionDays * 86400;
-    const doomed = this.sql
-      .exec(
-        `SELECT id FROM events WHERE (expiration IS NOT NULL AND expiration <= ?)
-         OR (created_at < ? AND NOT (kind IN (0, 3) OR (kind >= 10000 AND kind < 20000) OR (kind >= 30000 AND kind < 40000))) LIMIT 5000`,
-        t,
-        old,
-      )
-      .toArray();
-    for (const r of doomed) this.remove(r.id);
-    const live = new Set(this.ctx.getWebSockets().map((ws) => ws.deserializeAttachment()?.conn));
-    for (const row of this.sql.exec('SELECT DISTINCT conn FROM subs').toArray()) if (!live.has(row.conn)) this.sql.exec('DELETE FROM subs WHERE conn = ?', row.conn);
-    this.subs = null;
-    await this.ctx.storage.setAlarm(Date.now() + (doomed.length === 5000 ? 60_000 : 3600_000));
+    try {
+      const t = now();
+      const old = t - this.cfg.retentionDays * 86400;
+      const doomed = this.sql
+        .exec(
+          `SELECT id FROM events WHERE (expiration IS NOT NULL AND expiration <= ?)
+           OR (created_at < ? AND NOT (kind IN (0, 3) OR (kind >= 10000 AND kind < 20000) OR (kind >= 30000 AND kind < 40000))) LIMIT 500`,
+          t,
+          old,
+        )
+        .toArray();
+      for (const r of doomed) this.remove(r.id);
+      await this.ctx.storage.setAlarm(Date.now() + (doomed.length === 500 ? 300_000 : 3600_000));
+    } catch {
+      /* quota temporaire */
+    }
   }
 }

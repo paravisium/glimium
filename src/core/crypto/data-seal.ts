@@ -223,6 +223,7 @@ type SealableGroup = {
   id: string;
   gid: string;
   name: string;
+  picture?: string;
   members: string[];
   admins: string[];
   creator: string;
@@ -239,6 +240,7 @@ export async function sealGroupRow(row: SealableGroup): Promise<SealableGroup> {
   if (!dataKey || row.sealed === 1) return row;
   const payload = {
     name: row.name,
+    picture: row.picture,
     members: row.members,
     admins: row.admins,
     creator: row.creator,
@@ -252,6 +254,7 @@ export async function sealGroupRow(row: SealableGroup): Promise<SealableGroup> {
     gid: row.gid,
     created_at: row.created_at,
     name: '',
+    picture: undefined,
     members: [],
     admins: [],
     creator: '',
@@ -269,6 +272,7 @@ export async function openGroupRow(row: SealableGroup): Promise<SealableGroup> {
   try {
     const p = await openJson<{
       name: string;
+      picture?: string;
       members: string[];
       admins: string[];
       creator: string;
@@ -279,6 +283,7 @@ export async function openGroupRow(row: SealableGroup): Promise<SealableGroup> {
     return {
       ...row,
       name: p.name,
+      picture: p.picture,
       members: p.members,
       admins: p.admins,
       creator: p.creator,

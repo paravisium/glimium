@@ -33,6 +33,8 @@ export interface GroupInfo {
   key: string;
   gid: string;
   name: string;
+  /** Photo de profil du groupe (data URL compressée ou URL https). */
+  picture?: string;
   /** Membres actuels, hors moi-même. */
   members: string[];
   /** Admins actuels (pubkeys), moi compris si j'en suis un. */
@@ -50,6 +52,7 @@ export interface GroupInfo {
 export interface PendingGroupInvite {
   gid: string;
   name: string;
+  picture?: string;
   members: string[];
   sender: string;
   at: number;
@@ -61,7 +64,9 @@ interface GroupsState {
   hydrate: () => Promise<void>;
   reset: () => void;
   /** Crée un groupe localement (écriture locale uniquement, rien n'est envoyé ici). */
-  createGroup: (name: string, members: string[]) => string;
+  createGroup: (name: string, members: string[], picture?: string) => string;
+  /** Met à jour la photo de profil du groupe localement. */
+  setPicture: (key: string, picture: string) => void;
   /** Un tag `subject` vu sur une rumeur de ce groupe : le dernier vu gagne, peu importe le type. */
   noteSubject: (key: string, subject: string, at: number) => void;
   /**
@@ -122,8 +127,21 @@ export interface IncomingControl {
   gid: string;
   members?: string[];
   name?: string;
+  picture?: string;
   pubkey?: string;
   topic?: string;
+}
+
+const GROUP_PIC_RE = /^data:image\/(jpeg|jpg|png|webp|gif|avif);base64,[A-Za-z0-9+/=]+$/;
+
+function cleanGroupPicture(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const s = raw.trim();
+  if (!s) return '';
+  if (s.length > 96_000) return undefined;
+  // Uniquement data URL raster chiffrée E2E : interdit svg+xml (XSS) et https:// (pixel de tracking IP).
+  if (GROUP_PIC_RE.test(s)) return s;
+  return undefined;
 }
 
 /**
@@ -159,6 +177,7 @@ export function computeControlUpdate(
     if (cur && !cur.admins.some((a) => a.toLowerCase() === senderLc)) return null;
 
     const name = control.name?.trim().slice(0, 80);
+    const picture = cleanGroupPicture(control.picture);
     const selfLc = self.toLowerCase();
 
     // On m'a retiré : le contrôle ne me liste plus → on quitte localement.
@@ -174,7 +193,7 @@ export function computeControlUpdate(
       if (!trusted) {
         return {
           kind: 'pending',
-          invite: { gid: control.gid, name: name || '?', members: raw, sender: senderLc, at },
+          invite: { gid: control.gid, name: name || '?', ...(picture ? { picture } : {}), members: raw, sender: senderLc, at },
         };
       }
       return {
@@ -183,6 +202,7 @@ export function computeControlUpdate(
           key: keyOfGid(control.gid),
           gid: control.gid,
           name: name || '?',
+          ...(picture ? { picture } : {}),
           members: raw.filter((m) => m !== selfLc),
           admins: [senderLc],
           creator: senderLc,
@@ -220,6 +240,7 @@ export function computeControlUpdate(
         members: withAdmins,
         admins: nextAdmins,
         name: name || cur.name,
+        picture: picture !== undefined ? (picture || undefined) : cur.picture,
         name_at: name ? at : cur.name_at,
         control_at: at,
       },
@@ -249,6 +270,15 @@ export function computeControlUpdate(
     return { kind: 'group', info: { ...cur, topics: [...cur.topics, topic], control_at: at } };
   }
 
+  if (control.action === 'set-picture') {
+    if (!cur) return null;
+    if (at < cur.control_at) return null;
+    if (!cur.admins.some((a) => a.toLowerCase() === sender.toLowerCase())) return null;
+    const picture = cleanGroupPicture(control.picture);
+    if (picture === undefined) return null;
+    return { kind: 'group', info: { ...cur, picture: picture || undefined, control_at: at } };
+  }
+
   return null;
 }
 
@@ -259,6 +289,7 @@ function put(info: GroupInfo): void {
         id: info.key,
         gid: info.gid,
         name: info.name,
+        picture: info.picture,
         members: info.members,
         admins: info.admins,
         creator: info.creator,
@@ -296,6 +327,7 @@ export const useGroups = create<GroupsState>((set, get) => ({
         key: r.id,
         gid,
         name: r.name,
+        picture: r.picture,
         members: (r.members ?? []).map((m) => m.toLowerCase()),
         admins: (r.admins?.length ? r.admins : [r.creator || self]).map((a) => a.toLowerCase()),
         creator: (r.creator || self).toLowerCase(),
@@ -313,7 +345,7 @@ export const useGroups = create<GroupsState>((set, get) => ({
 
   reset: () => set({ groups: {}, pending: {} }),
 
-  createGroup: (name, members) => {
+  createGroup: (name, members, picture) => {
     const self = me().toLowerCase();
     const clean = [...new Set(members.map((m) => String(m).toLowerCase()))]
       .filter((m) => m && m !== self && PUBKEY_RE.test(m))
@@ -321,10 +353,12 @@ export const useGroups = create<GroupsState>((set, get) => ({
     const gid = randomGid();
     const key = keyOfGid(gid);
     const at = Math.floor(Date.now() / 1000);
+    const pic = cleanGroupPicture(picture);
     const info: GroupInfo = {
       key,
       gid,
       name: name.trim().slice(0, 80) || '?',
+      ...(pic ? { picture: pic } : {}),
       members: clean,
       admins: [self],
       creator: self,
@@ -336,6 +370,15 @@ export const useGroups = create<GroupsState>((set, get) => ({
     set((s) => ({ groups: { ...s.groups, [key]: info } }));
     put(info);
     return key;
+  },
+
+  setPicture: (key, picture) => {
+    const cur = get().groups[key];
+    const pic = cleanGroupPicture(picture);
+    if (!cur || pic === undefined) return;
+    const info: GroupInfo = { ...cur, picture: pic || undefined };
+    set((s) => ({ groups: { ...s.groups, [key]: info } }));
+    put(info);
   },
 
   noteSubject: (key, subject, at) => {
@@ -401,6 +444,7 @@ export const useGroups = create<GroupsState>((set, get) => ({
       key: keyOfGid(gid),
       gid,
       name: inv.name,
+      ...(inv.picture ? { picture: inv.picture } : {}),
       members,
       admins: [sender],
       creator: sender,

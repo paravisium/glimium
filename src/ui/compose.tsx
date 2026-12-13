@@ -3,9 +3,11 @@ import { useApp } from '@/store/app';
 import { Screen } from '@/ui/screen';
 import { Icon } from '@/ui/icons';
 import { formatVoiceTime, useVoiceRec, VoicePlayer } from '@/ui/voice';
+import { NoteCard } from '@/features/feed/NoteCard';
 
 export function Compose() {
   const open = useApp((s) => s.composeOpen);
+  const quoteTarget = useApp((s) => s.quoteTarget);
   const toggle = useApp((s) => s.toggleCompose);
   const studio = useApp((s) => s.toggleStudio);
   const publishNote = useApp((s) => s.publishNote);
@@ -40,35 +42,54 @@ export function Compose() {
   }
 
   function send() {
+    const extraTags: string[][] = quoteTarget
+      ? [
+          ['q', quoteTarget.event.id, '', quoteTarget.event.pubkey],
+          ['p', quoteTarget.event.pubkey],
+        ]
+      : [];
     if (rec.file) {
-      void publishVoice(rec.file, rec.ms / 1000, text).then(() => {
+      void publishVoice(rec.file, rec.ms / 1000, text, extraTags).then(() => {
         rec.reset();
         setText('');
       });
       return;
     }
-    void publishNote(text).then(() => setText(''));
+    void publishNote(text, extraTags).then(() => setText(''));
   }
 
   return (
-    <Screen className="z-[55]" label="Nouvelle publication">
+    <Screen className="z-[55]" label={quoteTarget ? 'Citer une publication' : 'Nouvelle publication'}>
       <header className="sheet-head center">
         <button type="button" onClick={close} className="btn btn-ghost btn-sm" style={{ border: 0 }}>
           Annuler
         </button>
-        <h2>Nouvelle publication</h2>
+        <h2>{quoteTarget ? 'Citer' : 'Nouvelle publication'}</h2>
         <button type="button" disabled={!canSend} onClick={send} className="btn btn-light btn-sm">
           {publishing ? 'Envoi…' : 'Publier'}
         </button>
       </header>
-      <textarea
-        autoFocus={rec.phase === 'idle'}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        aria-label="Ton texte"
-        placeholder={rec.phase === 'idle' ? 'Qu’as-tu envie de dire ?' : 'Ajoute une légende (facultatif)'}
-        className="min-h-0 flex-1 resize-none bg-transparent px-5 py-4 text-[19px] leading-relaxed outline-none placeholder:text-mute"
-      />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <textarea
+          autoFocus={rec.phase === 'idle'}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          aria-label="Ton texte"
+          placeholder={
+            rec.phase === 'idle'
+              ? quoteTarget
+                ? 'Ajoute ton commentaire…'
+                : 'Qu’as-tu envie de dire ?'
+              : 'Ajoute une légende (facultatif)'
+          }
+          className="min-h-[120px] flex-1 resize-none bg-transparent px-5 py-4 text-[19px] leading-relaxed outline-none placeholder:text-mute"
+        />
+        {quoteTarget ? (
+          <div className="px-5 pb-4">
+            <NoteCard note={quoteTarget} mode="embedded" />
+          </div>
+        ) : null}
+      </div>
       <div className="border-t border-line px-4 py-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {rec.phase === 'rec' ? (
           <div className="flex items-center justify-between">

@@ -6,6 +6,7 @@ services:
     container_name: paravisium-nginx
     volumes:
       - ./sites/www:/var/www/www:ro
+      - /opt/vpn-hub/sites/laconfrerie:/var/www/confrerie:ro
       - ./sites/glimium:/var/www/glimium:ro
       - ./sites/code:/var/www/code:ro
       - ./nginx/paravisium.conf:/etc/nginx/conf.d/default.conf:ro

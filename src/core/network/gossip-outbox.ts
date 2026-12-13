@@ -1,7 +1,7 @@
 import type { Event as NostrEvent } from 'nostr-tools';
 import { hasDataKey, openJson, sealJson } from '@/core/crypto/data-seal';
 import { db, getMeta, setMeta, type OutboxRow, type RelayRouteRow } from '@/core/storage/dexie-db';
-import { FALLBACK_RELAYS } from '@/core/network/deaddrop';
+import { FALLBACK_RELAYS, PRIORITY_RELAYS } from '@/core/network/deaddrop';
 import { relayHub } from '@/core/network/relay-pool';
 
 function outboxStub(event: NostrEvent): NostrEvent {
@@ -57,8 +57,8 @@ export async function rememberDmRelays(event: NostrEvent): Promise<void> {
 
 export async function dmRelaysFor(pubkey: string): Promise<string[]> {
   const listed = await getMeta<string[]>(`dm.relays.${pubkey}`, []);
-  if (listed.length) return listed;
-  return relayHub.list().length ? relayHub.list() : FALLBACK_RELAYS;
+  const active = relayHub.list().length ? relayHub.list() : FALLBACK_RELAYS;
+  return [...new Set([...PRIORITY_RELAYS, ...listed, ...active])].slice(0, 12);
 }
 
 export async function relaysFor(pubkey: string, mode: 'read' | 'write'): Promise<string[]> {
