@@ -41,6 +41,7 @@ export function NoteCard({
 }) {
   const react = useApp((s) => s.react);
   const repost = useApp((s) => s.repost);
+  const openQuote = useApp((s) => s.openQuote);
   const deleteNote = useApp((s) => s.deleteNote);
   const follow = useApp((s) => s.follow);
   const unfollow = useApp((s) => s.unfollow);
@@ -450,6 +451,12 @@ export function NoteCard({
           </button>
         ) : null}
 
+        {!veiled && !original && !originalGone && quoted ? (
+          <div className="note-share">
+            <NoteCard note={quoted} mode="embedded" />
+          </div>
+        ) : null}
+
         {reporting ? (
           <ReportSheet pubkey={event.pubkey} name={name} eventId={event.id} onClose={() => setReporting(false)} />
         ) : null}
@@ -487,10 +494,26 @@ export function NoteCard({
               <Icon name="comment" className="h-[19px] w-[19px]" />
               <span>{target.replies || ''}</span>
             </button>
-            <button type="button" aria-label={t('note.repost')} onClick={() => void repost(target.event.id, target.event.pubkey)}>
-              <Icon name="share" className="h-[19px] w-[19px]" />
-              <span />
-            </button>
+            <MoreMenu
+              label={t('note.repost')}
+              triggerClassName={target.reposted ? 'is-reposted' : ''}
+              pressed={target.reposted}
+              items={[
+                {
+                  label: target.reposted ? 'Republier encore' : 'Republier',
+                  icon: 'share',
+                  onSelect: () => void repost(target.event.id, target.event.pubkey),
+                },
+                {
+                  label: 'Citer',
+                  icon: 'comment',
+                  onSelect: () => openQuote(target),
+                },
+              ]}
+            >
+              <Icon key={target.reposted ? 'on' : 'off'} name="share" className="h-[19px] w-[19px]" />
+              <span>{target.reposts || ''}</span>
+            </MoreMenu>
           </footer>
         )}
       </div>

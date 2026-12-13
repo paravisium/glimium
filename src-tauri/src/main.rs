@@ -10,13 +10,123 @@
 mod ghost;
 mod relay;
 
+use std::collections::HashMap;
+use std::io::Write;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
+use base64::Engine as _;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 struct GhostState(ghost::Shared);
+
+const MAX_MEDIA_SESSIONS: usize = 8;
+const MAX_MEDIA_BYTES: u64 = 256 * 1024 * 1024; // 256 Mo max par fichier
+
+/// Téléchargements de médias vers le dossier Téléchargements système (WebKitGTK/WebView2 ignorent `<a download>` sur blob:).
+#[derive(Default)]
+struct MediaSaveState {
+    files: Mutex<HashMap<String, (std::fs::File, PathBuf, u64)>>,
+    next_id: AtomicU64,
+}
+
+fn sanitize_filename(raw: &str) -> String {
+    let base = raw
+        .trim()
+        .rsplit(['/', '\\'])
+        .next()
+        .unwrap_or("glimium-media")
+        .chars()
+        .map(|c| if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') { '-' } else { c })
+        .collect::<String>();
+    let cleaned = base.trim_matches(['.', ' ']).to_string();
+    if cleaned.is_empty() {
+        format!("glimium-{}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0))
+    } else {
+        cleaned.chars().take(180).collect()
+    }
+}
+
+fn unique_path(dir: &PathBuf, filename: &str) -> PathBuf {
+    let candidate = dir.join(filename);
+    if !candidate.exists() {
+        return candidate;
+    }
+    let (stem, ext) = match filename.rsplit_once('.') {
+        Some((s, e)) if !s.is_empty() && e.len() <= 8 => (s, Some(e)),
+        _ => (filename, None),
+    };
+    for i in 1..=9999 {
+        let name = match ext {
+            Some(e) => format!("{stem}-{i}.{e}"),
+            None => format!("{stem}-{i}"),
+        };
+        let p = dir.join(name);
+        if !p.exists() {
+            return p;
+        }
+    }
+    dir.join(format!("glimium-{filename}"))
+}
+
+#[tauri::command]
+fn media_save_begin(app: AppHandle, state: State<MediaSaveState>, filename: String) -> Result<String, String> {
+    {
+        let map = state.files.lock().unwrap();
+        if map.len() >= MAX_MEDIA_SESSIONS {
+            return Err("trop de téléchargements simultanés".into());
+        }
+    }
+    let dir = app
+        .path()
+        .download_dir()
+        .or_else(|_| app.path().home_dir().map(|h| h.join("Downloads")))
+        .map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let safe = sanitize_filename(&filename);
+    let path = unique_path(&dir, &safe);
+    let file = std::fs::File::create(&path).map_err(|e| e.to_string())?;
+    let id = state.next_id.fetch_add(1, Ordering::Relaxed).to_string();
+    state.files.lock().unwrap().insert(id.clone(), (file, path, 0));
+    Ok(id)
+}
+
+#[tauri::command]
+fn media_save_chunk(state: State<MediaSaveState>, id: String, data: String) -> Result<(), String> {
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data)
+        .map_err(|e| e.to_string())?;
+    let mut map = state.files.lock().unwrap();
+    let Some((file, _, written)) = map.get_mut(&id) else {
+        return Err("session introuvable".into());
+    };
+    let next = written.saturating_add(bytes.len() as u64);
+    if next > MAX_MEDIA_BYTES {
+        if let Some((_, path, _)) = map.remove(&id) {
+            let _ = std::fs::remove_file(path);
+        }
+        return Err("fichier trop volumineux".into());
+    }
+    if let Err(e) = file.write_all(&bytes) {
+        if let Some((_, path, _)) = map.remove(&id) {
+            let _ = std::fs::remove_file(path);
+        }
+        return Err(e.to_string());
+    }
+    *written = next;
+    Ok(())
+}
+
+#[tauri::command]
+fn media_save_finish(state: State<MediaSaveState>, id: String) -> Result<String, String> {
+    let mut map = state.files.lock().unwrap();
+    let (mut file, path, _) = map.remove(&id).ok_or_else(|| "session introuvable".to_string())?;
+    file.flush().map_err(|e| e.to_string())?;
+    Ok(path.to_string_lossy().into_owned())
+}
 
 /// Relais d'appel entre amis : état partagé + interrupteur d'arrêt de la tâche de fond.
 struct RelayState {
@@ -294,8 +404,9 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(GhostState(status.clone()))
+        .manage(MediaSaveState::default())
         .manage(RelayState { status: Arc::new(Mutex::new(relay::RelayStatus { state: "off".into(), ..Default::default() })), stop: Mutex::new(None) })
-        .invoke_handler(tauri::generate_handler![ghost_status, set_ghost, restart_app, show_window, open_url, relay_status, set_relay, relay_revoke, relay_credentials_for])
+        .invoke_handler(tauri::generate_handler![ghost_status, set_ghost, restart_app, show_window, open_url, relay_status, set_relay, relay_revoke, relay_credentials_for, media_save_begin, media_save_chunk, media_save_finish])
         .setup(move |app| {
             let mut win = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Glimium")

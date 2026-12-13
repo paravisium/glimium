@@ -9,6 +9,11 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 import androidx.webkit.ProxyConfig;
 import androidx.webkit.ProxyController;
 import androidx.webkit.WebViewFeature;
@@ -35,8 +40,9 @@ public class GhostPlugin extends Plugin {
     static final String EXTRA_HTTP_PORT = "org.torproject.android.intent.extra.HTTP_PROXY_PORT";
     static final String EXTRA_PACKAGE = "org.torproject.android.intent.extra.PACKAGE_NAME";
 
-    private String orbotStatus = "UNKNOWN";
+    private volatile String orbotStatus = "UNKNOWN";
     private BroadcastReceiver receiver;
+    private final ExecutorService probeExec = Executors.newSingleThreadExecutor();
 
     static final int DEFAULT_HTTP_PORT = 8118;
 
@@ -75,6 +81,39 @@ public class GhostPlugin extends Plugin {
             applyProxy(true);
             askOrbotToStart();
         }
+        probeOrbotAsync(null);
+    }
+
+    /**
+     * Sonde rapide en loopback sur le port HTTP fixe d'Orbot (127.0.0.1:8118).
+     * Nécessaire sur Android 14+ / Orbot 17+ où Orbot déjà actif ne répond plus toujours au broadcast STATUS.
+     */
+    private boolean isOrbotProxyListening() {
+        try (Socket s = new Socket()) {
+            s.connect(new InetSocketAddress("127.0.0.1", DEFAULT_HTTP_PORT), 350);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void probeOrbotAsync(Runnable after) {
+        probeExec.execute(() -> {
+            boolean installed = orbotInstalled();
+            boolean up = installed && isOrbotProxyListening();
+            String prev = orbotStatus;
+            if (up) {
+                orbotStatus = "ON";
+            } else if ("ON".equals(orbotStatus)) {
+                orbotStatus = "OFF";
+            }
+            if (!orbotStatus.equals(prev)) {
+                JSObject o = new JSObject();
+                o.put("orbot", orbotStatus);
+                notifyListeners("status", o);
+            }
+            if (after != null) after.run();
+        });
     }
 
     @Override
@@ -83,6 +122,7 @@ public class GhostPlugin extends Plugin {
             if (receiver != null) getContext().unregisterReceiver(receiver);
         } catch (Exception ignored) {
         }
+        probeExec.shutdownNow();
     }
 
     private boolean orbotInstalled() {
@@ -128,12 +168,14 @@ public class GhostPlugin extends Plugin {
 
     @PluginMethod
     public void status(PluginCall call) {
-        JSObject o = new JSObject();
-        o.put("enabled", enabled(getContext()));
-        o.put("orbotInstalled", orbotInstalled());
-        o.put("orbot", orbotStatus);
-        o.put("supported", WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE));
-        call.resolve(o);
+        probeOrbotAsync(() -> {
+            JSObject o = new JSObject();
+            o.put("enabled", enabled(getContext()));
+            o.put("orbotInstalled", orbotInstalled());
+            o.put("orbot", orbotStatus);
+            o.put("supported", WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE));
+            call.resolve(o);
+        });
     }
 
     @PluginMethod
@@ -146,7 +188,7 @@ public class GhostPlugin extends Plugin {
         applyProxy(true);
         askOrbotToStart();
         restartInbox();
-        call.resolve();
+        probeOrbotAsync(call::resolve);
     }
 
     @PluginMethod
