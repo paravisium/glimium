@@ -32,6 +32,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BioPlugin.class);
         registerPlugin(VaultHwPlugin.class);
         registerPlugin(MediaSavePlugin.class);
+        registerPlugin(KleniumPlugin.class);
         super.onCreate(savedInstanceState);
         // Bloque les captures d'écran et l'aperçu en clair dans le sélecteur d'applis récentes.
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);

@@ -19,6 +19,7 @@ import {
   nativeVaultHwSeal,
   nativeVaultHwWipe,
 } from '@/lib/native-vault-hw';
+import { challengeKleniumKey, probeKleniumKey } from '@/lib/klenium';
 
 const AES = { name: 'AES-GCM', length: 256 } as const;
 const PBKDF2_ITERS = 210_000;
@@ -588,6 +589,84 @@ export async function unlockWithWebAuthn(): Promise<string> {
     throw new Error('saisis ton code — la biométrie ne déchiffre pas le coffre');
   }
   return unlockWithMasterKey();
+}
+
+export interface KleniumKeyEntry {
+  id: string;
+  label: string;
+  salt: string;
+  addedAt: number;
+}
+
+const KLENIUM_META = 'klenium.keys';
+
+export async function listKleniumKeys(): Promise<KleniumKeyEntry[]> {
+  const list = await getMeta<KleniumKeyEntry[]>(KLENIUM_META, []);
+  return Array.isArray(list) ? list : [];
+}
+
+export async function hasKleniumKeys(): Promise<boolean> {
+  return (await listKleniumKeys()).length > 0;
+}
+
+/**
+ * Associe une clé matérielle Klenium (ESP32-C3) au coffre actuel.
+ * Exige un appui physique sur le bouton BOOT de la clé.
+ */
+export async function enrollKleniumKey(label?: string): Promise<KleniumKeyEntry> {
+  if (!secretKeyRam) throw new Error('coffre verrouillé');
+  const saltBytes = randomBytes(32);
+  const saltHex = bytesToHex(saltBytes);
+  const res = await challengeKleniumKey(saltHex);
+  const key = await keyFromPrf(toBuffer(hexToBytes(res.response)));
+
+  await putWrapped(`nsec-klenium-${res.id}`, key, secretKeyRam);
+  if (dekRawRam) await putWrapped(`dek-klenium-${res.id}`, key, dekRawRam);
+  const mnemonic = await exportMnemonic().catch(() => '');
+  if (mnemonic) await putWrapped(`mnemonic-klenium-${res.id}`, key, new TextEncoder().encode(mnemonic));
+
+  const cur = await listKleniumKeys();
+  const cleanLabel = (label ?? '').trim() || `Clé Klenium ${res.id.slice(0, 4).toUpperCase()}`;
+  const entry: KleniumKeyEntry = { id: res.id, label: cleanLabel, salt: saltHex, addedAt: Math.floor(Date.now() / 1000) };
+  const next = [...cur.filter((k) => k.id !== res.id), entry];
+  await setMeta(KLENIUM_META, next);
+  return entry;
+}
+
+/**
+ * Déverrouille le coffre avec une clé matérielle Klenium enregistrée.
+ * Détecte la clé connectée (USB-C ou BLE), vérifie qu'elle est autorisée, puis demande l'appui bouton.
+ */
+export async function unlockWithKleniumKey(): Promise<string> {
+  const keys = await listKleniumKeys();
+  if (!keys.length) throw new Error('Aucune clé Klenium enregistrée');
+
+  const info = await probeKleniumKey();
+  if (!info) throw new Error('Aucune clé Klenium détectée (branche-la en USB-C ou active le Bluetooth)');
+  const entry = keys.find((k) => k.id.toLowerCase() === info.id.toLowerCase());
+  if (!entry) throw new Error(`Clé Klenium inconnue (${info.id.slice(0, 4).toUpperCase()})`);
+
+  const res = await challengeKleniumKey(entry.salt);
+  if (res.id.toLowerCase() !== entry.id.toLowerCase()) throw new Error('Identifiant de clé incohérent');
+
+  const key = await keyFromPrf(toBuffer(hexToBytes(res.response)));
+  const nsecSlot = `nsec-klenium-${entry.id}`;
+  const dekSlot = `dek-klenium-${entry.id}`;
+  if (!(await db.vault.get(nsecSlot))) throw new Error('Empreinte Klenium absente sur cet appareil');
+
+  secretKeyRam = await readWrapped(nsecSlot, key);
+  wrapKeyRam = key;
+  await ensureDekForUnlock(key, dekSlot as never, false);
+  pubkeyRam = getPublicKey(secretKeyRam);
+  await migratePlainDataToSealed();
+  return pubkeyRam;
+}
+
+export async function removeKleniumKey(id: string): Promise<void> {
+  const cur = await listKleniumKeys();
+  const next = cur.filter((k) => k.id !== id);
+  await setMeta(KLENIUM_META, next);
+  await db.vault.bulkDelete([`nsec-klenium-${id}`, `dek-klenium-${id}`, `mnemonic-klenium-${id}`]).catch(() => {});
 }
 
 export async function createIdentity(): Promise<{

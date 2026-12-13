@@ -8,6 +8,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod ghost;
+mod klenium;
 mod relay;
 
 use std::collections::HashMap;
@@ -151,6 +152,20 @@ fn show(app: &AppHandle) {
         let _ = w.unminimize();
         let _ = w.set_focus();
     }
+}
+
+#[tauri::command]
+async fn klenium_probe() -> Result<Option<klenium::KleniumInfo>, String> {
+    tokio::task::spawn_blocking(klenium::probe_blocking)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn klenium_challenge(salt: String) -> Result<klenium::KleniumChallengeResult, String> {
+    tokio::task::spawn_blocking(move || klenium::challenge_blocking(&salt))
+        .await
+        .map_err(|e| e.to_string())?
 }
 
 #[tauri::command]
@@ -406,7 +421,7 @@ fn main() {
         .manage(GhostState(status.clone()))
         .manage(MediaSaveState::default())
         .manage(RelayState { status: Arc::new(Mutex::new(relay::RelayStatus { state: "off".into(), ..Default::default() })), stop: Mutex::new(None) })
-        .invoke_handler(tauri::generate_handler![ghost_status, set_ghost, restart_app, show_window, open_url, relay_status, set_relay, relay_revoke, relay_credentials_for, media_save_begin, media_save_chunk, media_save_finish])
+        .invoke_handler(tauri::generate_handler![ghost_status, set_ghost, restart_app, show_window, open_url, relay_status, set_relay, relay_revoke, relay_credentials_for, media_save_begin, media_save_chunk, media_save_finish, klenium_probe, klenium_challenge])
         .setup(move |app| {
             let mut win = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Glimium")
