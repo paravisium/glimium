@@ -4,19 +4,23 @@ import { Mark } from '@/ui/icons';
 import { toast } from '@/ui/toast';
 import { hasShortPin } from '@/lib/pin-strength';
 import { PIN_MIN } from '@/core/crypto/vault';
+import { kleniumSupported } from '@/lib/klenium';
 import { t } from '@/lib/i18n';
 import { PinPad } from '@/ui/pin-pad';
 
 export function LockScreen() {
   const unlock = useApp((s) => s.unlock);
   const unlockBiometric = useApp((s) => s.unlockBiometric);
+  const unlockKlenium = useApp((s) => s.unlockKlenium);
   const pinReady = useApp((s) => s.pinReady);
   const webauthnReady = useApp((s) => s.webauthnReady);
   const webauthnOk = useApp((s) => s.webauthnOk);
+  const kleniumReady = useApp((s) => s.kleniumReady);
   const error = useApp((s) => s.error);
   const [pin, setPin] = useState('');
   const [shake, setShake] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [kleniumTouch, setKleniumTouch] = useState(false);
   const lastError = useRef(error);
   const pinRef = useRef(pin);
   const askedBio = useRef(false);
@@ -68,6 +72,24 @@ export function LockScreen() {
           style={{ minHeight: 52 }}
         >
           {t('lock.bio.btn')}
+        </button>
+      ) : null}
+      {kleniumReady && kleniumSupported() ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            setKleniumTouch(true);
+            void unlockKlenium().finally(() => {
+              setKleniumTouch(false);
+              setBusy(false);
+            });
+          }}
+          className="btn btn-light btn-block mt-3"
+          style={{ minHeight: 52 }}
+        >
+          {kleniumTouch ? 'Appuie sur le bouton de ta clé Klenium…' : '🔑 Ouvrir avec ma clé Klenium'}
         </button>
       ) : null}
       {pinReady ? (

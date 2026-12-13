@@ -13,6 +13,7 @@ import {
   getLocalPubkey,
   getSecretKey,
   peekSecretKey,
+  hasKleniumKeys,
   hasVault,
   isPinEnabled,
   isWebAuthnEnabled,
@@ -20,6 +21,7 @@ import {
   registerWebAuthn,
   restoreFromMnemonic,
   setPins,
+  unlockWithKleniumKey,
   unlockWithWebAuthn,
   webAuthnAvailable,
   unlockWithMasterKey,
@@ -173,6 +175,7 @@ interface AppState {
   pinReady: boolean;
   webauthnReady: boolean;
   webauthnOk: boolean;
+  kleniumReady: boolean;
   weights: RankWeights;
   composeOpen: boolean;
   quoteTarget: NoteView | null;
@@ -241,6 +244,8 @@ interface AppState {
   setWeights: (w: Partial<RankWeights>) => Promise<void>;
   enableWebAuthn: () => Promise<void>;
   unlockBiometric: () => Promise<void>;
+  unlockKlenium: () => Promise<void>;
+  refreshKlenium: () => Promise<void>;
   importOfflineBundle: (raw: string) => Promise<{ events: number; relays: number }>;
   restoreAccount: (mnemonic: string, backupMnemonic: string | undefined, pin: string, duress: string) => Promise<void>;
   lockIfProtected: () => void;
@@ -1006,6 +1011,7 @@ export const useApp = create<AppStatePrivate>((set, get) => ({
   pinReady: false,
   webauthnReady: false,
   webauthnOk: false,
+  kleniumReady: false,
   weights: { ...defaultWeights },
   composeOpen: false,
   quoteTarget: null,
@@ -1213,12 +1219,14 @@ export const useApp = create<AppStatePrivate>((set, get) => ({
 
     const pin = await isPinEnabled();
     const bio = await isWebAuthnEnabled();
-    if (pin || bio) {
+    const klen = await hasKleniumKeys();
+    if (pin || bio || klen) {
       set({
         phase: 'lock',
         pinReady: pin,
         webauthnReady: bio,
         webauthnOk: webAuthnAvailable(),
+        kleniumReady: klen,
         weights: getRankWeights(),
       });
       return;
@@ -1246,13 +1254,15 @@ export const useApp = create<AppStatePrivate>((set, get) => ({
       try {
         const pin = await isPinEnabled();
         const bio = await isWebAuthnEnabled();
-        if ((await hasVault()) && (pin || bio)) {
+        const klen = await hasKleniumKeys();
+        if ((await hasVault()) && (pin || bio || klen)) {
           set({
             error: msg,
             phase: 'lock',
             pinReady: pin,
             webauthnReady: bio,
             webauthnOk: webAuthnAvailable(),
+            kleniumReady: klen,
           });
           return;
         }
@@ -1336,6 +1346,7 @@ export const useApp = create<AppStatePrivate>((set, get) => ({
       pinReady: true,
       webauthnOk: webAuthnAvailable(),
       webauthnReady: await isWebAuthnEnabled(),
+      kleniumReady: await hasKleniumKeys(),
       weights: getRankWeights(),
       error: null,
     });
@@ -1347,6 +1358,7 @@ export const useApp = create<AppStatePrivate>((set, get) => ({
       await paintAndLive(getLocalPubkey(), {
         pinReady: true,
         webauthnReady: await isWebAuthnEnabled(),
+      kleniumReady: await hasKleniumKeys(),
         decoy: await getMeta('session.decoy', false),
       });
     } catch (err) {
@@ -1414,6 +1426,7 @@ export const useApp = create<AppStatePrivate>((set, get) => ({
       await paintAndLive(getLocalPubkey(), {
         pinReady: true,
         webauthnReady: await isWebAuthnEnabled(),
+      kleniumReady: await hasKleniumKeys(),
       });
     } catch (err) {
       set({ error: err instanceof Error ? err.message : 'PIN invalide' });
@@ -1997,6 +2010,20 @@ export const useApp = create<AppStatePrivate>((set, get) => ({
     }
   },
 
+  unlockKlenium: async () => {
+    set({ error: null });
+    try {
+      const pubkey = await unlockWithKleniumKey();
+      await paintAndLive(pubkey, { kleniumReady: true });
+    } catch (err) {
+      set({ error: err instanceof Error ? err.message : 'clé Klenium refusée' });
+    }
+  },
+
+  refreshKlenium: async () => {
+    set({ kleniumReady: await hasKleniumKeys() });
+  },
+
   importOfflineBundle: async (raw) => {
     const parsed = parseOfflinePacket(raw);
     for (const r of parsed.relays) {
@@ -2034,7 +2061,7 @@ export const useApp = create<AppStatePrivate>((set, get) => ({
   lockIfProtected: () => {
     const st = get();
     if (st.phase !== 'app') return;
-    if (!st.pinReady && !st.webauthnReady) return;
+    if (!st.pinReady && !st.webauthnReady && !st.kleniumReady) return;
     if (isNativePickOpen()) return;
     stopLiveConnections();
     lockVault();

@@ -1,4 +1,18 @@
 {
+  "0.2.10": {
+    "kind": "feat",
+    "title": "Clé matérielle Klenium (ESP32-C3) en USB-C et Bluetooth BLE",
+    "items": [
+      {
+        "type": "feat",
+        "text": "Déverrouillage par clé matérielle Klenium (ESP32-C3) : associe une ou plusieurs clés physiques (principale + secours) dans Paramètres → Sécurité, puis ouvre Glimium d'un appui sur le bouton BOOT."
+      },
+      {
+        "type": "security",
+        "text": "Support natif USB-C sur Linux (Tauri), Bluetooth Low Energy (BLE) sur Android (plugin natif sans permission de localisation) et Web Bluetooth sur navigateur ; le secret ne quitte jamais la puce."
+      }
+    ]
+  },
   "0.2.9": {
     "kind": "security",
     "title": "Accord mutuel pour captures d'écran et téléchargement en mode éphémère",

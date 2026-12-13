@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { KleniumPanel } from '@/features/settings/KleniumPanel';
 import { getLockDelayS, setLockDelayS, type LockDelay } from '@/lib/lock-delay';
 import { useApp, revealMnemonic } from '@/store/app';
 import { appOrigin, displayName, formatBytes } from '@/lib/display';
@@ -278,6 +279,8 @@ export function ResilienceHub({ only }: { only?: HubSection[] } = {}) {
                 </button>
               )
             ) : null}
+
+            <KleniumPanel />
 
             {secured ? (
               <div className="mt-4">
