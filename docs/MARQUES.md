@@ -4,7 +4,7 @@
 
 | Marque | Rôle |
 |--------|------|
-| **Paravisium** | Association (cible loi 1901) — marque mère, `paravisium.com`, relais et serveurs, transparence financière. |
+| **Paravisium** | Projet indépendant — marque mère, `paravisium.com`, relais et serveurs, transparence financière. |
 | **Glimium** | Messagerie et réseau social — **gratuite**, open source, première app éditée. |
 | **Klenium** | Cercle des **membres et donateurs** Paravisium : badge, salon avec l’équipe, vote à l’AG. **Aucune fonction payante** dans les apps. |
 

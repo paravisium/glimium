@@ -26,7 +26,7 @@ Most apps force you to choose between **privacy** and **usability**. Glimium com
 - **Decentralized by design** — Built on Nostr relays (`wss://relay.paravisium.com`, `wss://relay.qnz.fr`, plus any relay you add). No single company can shut it down or lock your account.
 - **Private by default** — End-to-end encrypted direct messages, groups, files, and calls. Your follow list stays private. No phone number, no email, no tracking.
 - **Alive & human** — Classic MSN-style wizzes and screen effects, live mood/music status, smooth social feed with inline video playback and highlighted replies.
-- **Free for everyone** — Published by the **Paravisium** association. Funded by donations — **zero ads, zero paywalls**.
+- **Free for everyone** — Published by **Paravisium**, an independent project funded by donations — **zero ads, zero paywalls**.
 
 ---
 
@@ -153,7 +153,7 @@ tests/                   # Security, protocol compliance & regression suite
 
 ### Paravisium & Spirit
 
-Glimium is the flagship app of **Paravisium** — an independent non-profit funded by donations with public accounts.
+Glimium is the flagship app of **Paravisium** — an independent project funded by donations with public accounts.
 Learn more at **[paravisium.com](https://paravisium.com)** · Source code published openly for inspection, audit, and community contributions.
 
 ---
@@ -176,7 +176,7 @@ La plupart des applis imposent de choisir entre **vie privée** et **plaisir d'u
 - **Décentralisé par nature** — Basé sur des relais Nostr (`wss://relay.paravisium.com`, `wss://relay.qnz.fr`, plus tous ceux que tu veux ajouter). Personne ne peut couper le réseau ni supprimer ton compte.
 - **Privé par défaut** — Messages privés, groupes, fichiers et appels chiffrés de bout en bout. Tes abonnements restent privés. Aucun numéro de téléphone, aucun e-mail, aucun pistage.
 - **Vivant et chaleureux** — Wizz et effets d'écran façon MSN, statut humeur/musique en direct, fil social fluide avec lecture vidéo intégrée et aperçu de la meilleure réponse.
-- **Gratuit pour tout le monde** — Édité par l'association **Paravisium**, financé par les dons — **zéro pub, zéro paywall**.
+- **Gratuit pour tout le monde** — Édité par **Paravisium**, projet indépendant financé par les dons — **zéro pub, zéro paywall**.
 
 ---
 
@@ -271,7 +271,7 @@ cd tools/relay-worker && npm install && npx wrangler login && npx wrangler deplo
 
 ### Paravisium & Licence
 
-Glimium est la première application de l'association **Paravisium** (dons, comptes publics, indépendance totale).
+Glimium est la première application de **Paravisium** (projet indépendant, dons, comptes publics, indépendance totale).
 Plus d'infos sur **[paravisium.com](https://paravisium.com)** et dans [docs/MARQUES.md](docs/MARQUES.md).
 
 Code publié ouvertement pour lecture, audit et contribution — sans dépendance obligatoire à un géant du cloud.

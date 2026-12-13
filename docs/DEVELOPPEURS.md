@@ -1,6 +1,6 @@
 # Glimium pour les développeurs
 
-**Paravisium** (association) édite **Glimium** (app gratuite) et le cercle **Klenium** (membres / donateurs, sans paywall). Voir [MARQUES.md](MARQUES.md) et [PARAVISIUM-MODELE.md](PARAVISIUM-MODELE.md). Site : `paravisium-site/`.
+**Paravisium** (projet indépendant) édite **Glimium** (app gratuite) et le cercle **Klenium** (membres / donateurs, sans paywall). Voir [MARQUES.md](MARQUES.md) et [PARAVISIUM-MODELE.md](PARAVISIUM-MODELE.md). Site : `paravisium-site/`.
 
 Glimium est une messagerie et un réseau social **sans serveur central**, bâtis sur Nostr.
 Tout ce que fait l'appli, tu peux le faire aussi : héberger un morceau du réseau, écrire un

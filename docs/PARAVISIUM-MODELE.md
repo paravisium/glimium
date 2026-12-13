@@ -8,7 +8,7 @@ Référence interne. Site public : `../paravisium-site/`.
 
 ## Forme juridique (cible)
 
-- **Association loi 1901** à but non lucratif.
+- **Projet indépendant** financé par les dons, sans pub ni paywall.
 - Deux fondateurs minimum ; direction bénévole tant qu’il n’y a pas de salariés.
 - **Intérêt général** : rescrit fiscal pour reçus de dons (France). **Pas de reçu fiscal avant agrément.**
 
@@ -28,7 +28,7 @@ Référence interne. Site public : `../paravisium-site/`.
 | Mécénat / subventions | Piste moyen terme (vie privée, logiciel libre) |
 | Services pro (optionnel) | Relais dédiés, support — **sans** retirer le gratuit public |
 
-Hypothèse à mesurer : frais fixes association + infra de base ~ **60 €/mois** ; équilibre possible avec une poignée de donateurs réguliers si une petite fraction des utilisateurs contribue.
+Hypothèse à mesurer : frais fixes + infra de base ~ **60 €/mois** ; équilibre possible avec une poignée de donateurs réguliers si une petite fraction des utilisateurs contribue.
 
 ## Klenium
 
@@ -39,7 +39,7 @@ Hypothèse à mesurer : frais fixes association + infra de base ~ **60 €/mois*
 ## Feuille de route
 
 1. Statuts (objet : vie privée, logiciels libres, éducation numérique).
-2. Déclaration association → compléter les mentions légales du site.
+2. Compléter les mentions légales du site.
 3. Page de dons réelle + `contact@paravisium.com` (Email Routing Cloudflare).
 4. Mise en ligne **paravisium.com** (Pages).
 5. Web app sur **glimium.paravisium.com**.
