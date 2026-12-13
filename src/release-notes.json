@@ -1,4 +1,18 @@
 {
+  "0.2.9": {
+    "kind": "security",
+    "title": "Accord mutuel pour captures d'écran et téléchargement en mode éphémère",
+    "items": [
+      {
+        "type": "security",
+        "text": "Messagerie : les captures d'écran (FLAG_SECURE sur Android) et le téléchargement des médias éphémères sont désactivés par défaut et ne s'activent que si les deux côtés (ou tous les membres d'un groupe) l'autorisent."
+      },
+      {
+        "type": "feat",
+        "text": "Chaque conversation dispose désormais des réglages « Captures d'écran » et « Télécharger (éphémère) » dans le menu ⋯, avec demande en 1 clic quand l'autre côté propose l'autorisation."
+      }
+    ]
+  },
   "0.2.8": {
     "kind": "security",
     "title": "Détection fiable d'Orbot sur Android & durcissement sécurité",

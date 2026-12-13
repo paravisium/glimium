@@ -55,6 +55,13 @@ public class MainActivity extends BridgeActivity {
         enforceGhostWebRtcGuard();
     }
 
+    @Override
+    public void onPause() {
+        // Toujours protéger l'aperçu dans le sélecteur d'applis récentes dès qu'on passe en arrière-plan.
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        super.onPause();
+    }
+
     /** Mode fantôme (M4) : injecte le drapeau natif et bloque WebRTC côté WebView même si localStorage a été vidé. */
     private void enforceGhostWebRtcGuard() {
         if (!GhostPlugin.enabled(this)) return;

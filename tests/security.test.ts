@@ -198,7 +198,8 @@ describe('sécurité', () => {
     assert.match(msgs, /const ephemeral = Boolean\(m\.ttl \|\| m\.expiresAt\)/);
     assert.match(msgs, /discret-bubble is-ephemeral/);
     assert.match(msgs, /canCopyText = !ephemeral/);
-    assert.match(msgs, /canDownloadMedia = m\.type === 'media'/);
+    assert.match(msgs, /const blockDownload = ephemeral && !allowEphemeralDownload/);
+    assert.match(msgs, /canDownloadMedia = !blockDownload && m\.type === 'media'/);
     assert.match(msgs, /onCopy=\{blockEphemeralCopy\}/);
     assert.match(msgs, /noDownload=\{viewer\.noDownload\}/);
     assert.match(msgs, /controlsList="nodownload"/);
@@ -234,5 +235,35 @@ describe('sécurité', () => {
     const ghost = readFileSync('android/app/src/main/java/app/glimium/GhostPlugin.java', 'utf8');
     assert.match(ghost, /isOrbotProxyListening/);
     assert.match(ghost, /InetSocketAddress\("127\.0\.0\.1", DEFAULT_HTTP_PORT\)/);
+    assert.match(ghost, /setScreenCapture/);
+
+    const mainAct = readFileSync('android/app/src/main/java/app/glimium/MainActivity.java', 'utf8');
+    assert.match(mainAct, /onPause[\s\S]*FLAG_SECURE/);
+  });
+
+  it('accord mutuel captures/téléchargement éphémère : désactivé par défaut et exige les 2 côtés', async () => {
+    const { effectivePrivacy } = await import('../src/core/chat/protocol');
+    const peer = 'a'.repeat(64);
+    assert.deepEqual(
+      { s: effectivePrivacy(undefined, [peer]).screenshots, d: effectivePrivacy(undefined, [peer]).ephemeralDownload },
+      { s: false, d: false },
+    );
+    const onlyMine = { mine: { screenshots: true, ephemeralDownload: true }, mineAt: 1, peers: {} };
+    assert.equal(effectivePrivacy(onlyMine, [peer]).screenshots, false);
+    assert.equal(effectivePrivacy(onlyMine, [peer]).ephemeralDownload, false);
+    const onlyTheirs = {
+      mine: { screenshots: false, ephemeralDownload: false },
+      mineAt: 1,
+      peers: { [peer]: { screenshots: true, ephemeralDownload: true, at: 1 } },
+    };
+    assert.equal(effectivePrivacy(onlyTheirs, [peer]).screenshots, false);
+    assert.equal(effectivePrivacy(onlyTheirs, [peer]).ephemeralDownload, false);
+    const both = {
+      mine: { screenshots: true, ephemeralDownload: true },
+      mineAt: 1,
+      peers: { [peer]: { screenshots: true, ephemeralDownload: false, at: 1 } },
+    };
+    assert.equal(effectivePrivacy(both, [peer]).screenshots, true);
+    assert.equal(effectivePrivacy(both, [peer]).ephemeralDownload, false);
   });
 });

@@ -27,6 +27,7 @@ interface GhostNative {
   disable(): Promise<void>;
   startOrbot(): Promise<void>;
   installOrbot(): Promise<void>;
+  setScreenCapture(opts: { allowed: boolean }): Promise<void>;
   addListener(ev: 'status', fn: (s: { orbot: string }) => void): Promise<PluginListenerHandle>;
 }
 const Native = registerPlugin<GhostNative>('GlimiumGhost');
@@ -119,6 +120,14 @@ export async function restartApp(): Promise<void> {
 
 export const startOrbot = () => Native.startOrbot();
 export const installOrbot = () => Native.installOrbot();
+export async function setScreenCaptureAllowed(allowed: boolean): Promise<void> {
+  if (ghostPlatform() !== 'android') return;
+  try {
+    await Native.setScreenCapture({ allowed });
+  } catch {
+    /* ignore */
+  }
+}
 export function onOrbotStatus(fn: () => void): () => void {
   if (ghostPlatform() !== 'android') return () => {};
   let h: PluginListenerHandle | undefined;

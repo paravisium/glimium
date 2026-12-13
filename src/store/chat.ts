@@ -12,7 +12,18 @@ import { db } from '@/core/storage/dexie-db';
 import { dmRelaysFor, enqueueOutbox } from '@/core/network/gossip-outbox';
 import { relayHub } from '@/core/network/relay-pool';
 import { buildGroupControlRumor, buildGroupRumor, buildRumor, wrapForGroupAndSelf, wrapForPeerAndSelf, type ChatEvent, type ChatPayload } from '@/core/chat/engine';
-import { FX_FALLBACK, GROUP_PREFIX, type Fx, type GroupControl, type Ttl } from '@/core/chat/protocol';
+import {
+  DEFAULT_PRIVACY,
+  effectivePrivacy,
+  FX_FALLBACK,
+  GROUP_PREFIX,
+  type ConversationPrivacy,
+  type Fx,
+  type GroupControl,
+  type PrivacyPref,
+  type Ttl,
+} from '@/core/chat/protocol';
+export { effectivePrivacy, type ConversationPrivacy };
 import { keyOfGid, othersOf, useGroups } from '@/store/groups';
 import { playFx } from '@/core/chat/fx';
 import { FAST_MAX, fetchRemoteFile, parseFileRumor, sealMedia, uploadAnywhere, type RemoteFile } from '@/core/chat/blossom';
@@ -102,6 +113,8 @@ interface ChatState {
   sendVoice: (peer: string, blob: Blob, ms: number) => Promise<void>;
   glimium: Record<string, true>;
   vanish: Record<string, Ttl>;
+  /** Préférences de confidentialité (captures d'écran & téléchargement éphémère) par conversation. */
+  privacy: Record<string, ConversationPrivacy>;
   /** Contacts bloqués : plus rien d'eux n'arrive (messages, wizz, « écrit… »). */
   blocked: Record<string, number>;
   /** Conversations effacées : on ignore tout ce qui est plus ancien que cette date. */
@@ -122,6 +135,7 @@ interface ChatState {
   remove: (peer: string, id: string) => Promise<void>;
   typingPulse: (peer: string) => void;
   setVanish: (peer: string, ttl: Ttl) => void;
+  setPrivacyPref: (peer: string, patch: Partial<PrivacyPref>) => Promise<void>;
   hideMessage: (peer: string, id: string) => void;
   clearConversation: (peer: string) => Promise<void>;
   /** Retire les lignes d'effets (wizz…) et d'appels, garde les vrais messages. */
@@ -716,6 +730,7 @@ export const useChat = create<ChatState>((set, get) => ({
   },
   glimium: {},
   vanish: {},
+  privacy: {},
   blocked: {},
   cleared: {},
   active: null,
@@ -723,10 +738,11 @@ export const useChat = create<ChatState>((set, get) => ({
   hydrate: async () => {
     const { getSealedMeta, openMessageRow } = await import('@/core/crypto/data-seal');
     const { getMeta, setMeta } = await import('@/core/storage/dexie-db');
-    const [rows, glimium, vanish, blocked, cleared, hidden, viewedMigrated] = await Promise.all([
+    const [rows, glimium, vanish, privacy, blocked, cleared, hidden, viewedMigrated] = await Promise.all([
       db.direct_messages.orderBy('created_at').toArray().catch(() => []),
       getSealedMeta<Record<string, true>>('chat.glimium', {}),
       getSealedMeta<Record<string, Ttl>>('chat.vanish', {}),
+      getSealedMeta<Record<string, ConversationPrivacy>>('chat.privacy', {}),
       getSealedMeta<Record<string, number>>('chat.blocked', {}),
       getSealedMeta<Record<string, number>>('chat.cleared', {}),
       getSealedMeta<string[]>('chat.hidden', []),
@@ -765,7 +781,7 @@ export const useChat = create<ChatState>((set, get) => ({
       (threads[m.peer] ??= []).push(m);
       if (migrateViewed) toReseal.push(m);
     }
-    set({ threads, glimium, vanish, blocked, cleared });
+    set({ threads, glimium, vanish, privacy, blocked, cleared });
     if (migrateViewed) {
       for (const m of toReseal) persist(m);
       await setMeta('chat.viewed.v1', 1);
@@ -783,7 +799,7 @@ export const useChat = create<ChatState>((set, get) => ({
     seenIds.clear();
     hiddenIds.clear();
     jobs.clear();
-    set({ threads: {}, typing: {}, glimium: {}, vanish: {}, blocked: {}, cleared: {}, active: null });
+    set({ threads: {}, typing: {}, glimium: {}, vanish: {}, privacy: {}, blocked: {}, cleared: {}, active: null });
   },
 
   absorb: (ev) => {
@@ -796,6 +812,30 @@ export const useChat = create<ChatState>((set, get) => ({
       const glimium = { ...get().glimium, [peer]: true as const };
       set({ glimium });
       void import('@/core/crypto/data-seal').then(({ setSealedMeta }) => setSealedMeta('chat.glimium', glimium));
+    }
+    if (ev.cls.type === 'privacy-pref' && ev.cls.privacy) {
+      if (seenIds.has(r.id)) return;
+      seenIds.add(r.id);
+      const cur = get().privacy[peer] ?? { mine: { ...DEFAULT_PRIVACY }, mineAt: 0, peers: {} };
+      const at = r.created_at;
+      let next: ConversationPrivacy | null = null;
+      if (ev.mine) {
+        if (at >= cur.mineAt) {
+          next = { ...cur, mine: ev.cls.privacy, mineAt: at };
+        }
+      } else {
+        const sender = r.pubkey.toLowerCase();
+        const prev = cur.peers[sender];
+        if (!prev || at >= prev.at) {
+          next = { ...cur, peers: { ...cur.peers, [sender]: { ...ev.cls.privacy, at } } };
+        }
+      }
+      if (next) {
+        const privacy = { ...get().privacy, [peer]: next };
+        set({ privacy });
+        void import('@/core/crypto/data-seal').then(({ setSealedMeta }) => setSealedMeta('chat.privacy', privacy));
+      }
+      return;
     }
     if (ev.cls.type === 'group-control' && ev.cls.control) {
       if (seenIds.has(r.id)) return;
@@ -1082,6 +1122,27 @@ export const useChat = create<ChatState>((set, get) => ({
     const vanish = { ...get().vanish, [peer]: ttl };
     set({ vanish });
     void import('@/core/crypto/data-seal').then(({ setSealedMeta }) => setSealedMeta('chat.vanish', vanish));
+  },
+
+  setPrivacyPref: async (peer, patch) => {
+    const cur = get().privacy[peer] ?? { mine: { ...DEFAULT_PRIVACY }, mineAt: 0, peers: {} };
+    const nextMine: PrivacyPref = {
+      screenshots: patch.screenshots ?? cur.mine.screenshots,
+      ephemeralDownload: patch.ephemeralDownload ?? cur.mine.ephemeralDownload,
+    };
+    const nextEntry: ConversationPrivacy = {
+      ...cur,
+      mine: nextMine,
+      mineAt: Math.floor(Date.now() / 1000),
+    };
+    const privacy = { ...get().privacy, [peer]: nextEntry };
+    set({ privacy });
+    void import('@/core/crypto/data-seal').then(({ setSealedMeta }) => setSealedMeta('chat.privacy', privacy));
+    await ship(peer, {
+      type: 'privacy-pref',
+      screenshots: nextMine.screenshots,
+      ephemeralDownload: nextMine.ephemeralDownload,
+    });
   },
 
   createGroup: async (name, members, picture) => {

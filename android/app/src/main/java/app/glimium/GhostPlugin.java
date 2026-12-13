@@ -1,5 +1,6 @@
 package app.glimium;
 
+import android.app.Activity;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -8,6 +9,7 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
+import android.view.WindowManager;
 
 import java.net.InetSocketAddress;
 import java.net.Socket;
@@ -196,6 +198,23 @@ public class GhostPlugin extends Plugin {
         getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("enabled", false).apply();
         applyProxy(false);
         restartInbox();
+        call.resolve();
+    }
+
+    /** Autorise ou bloque temporairement les captures d'écran (FLAG_SECURE) pour la conversation active. */
+    @PluginMethod
+    public void setScreenCapture(PluginCall call) {
+        boolean allowed = Boolean.TRUE.equals(call.getBoolean("allowed", false));
+        Activity act = getActivity();
+        if (act != null) {
+            act.runOnUiThread(() -> {
+                if (allowed) {
+                    act.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                } else {
+                    act.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                }
+            });
+        }
         call.resolve();
     }
 
