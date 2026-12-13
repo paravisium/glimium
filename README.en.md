@@ -150,7 +150,7 @@ Colors: **never hard-coded** — CSS variables in `src/index.css` (`[data-theme=
 
 ## Paravisium
 
-Glimium is the first app of the **Paravisium** foundation (association, donations, public accounts).  
+Glimium is the first app of **Paravisium** (independent project, donations, public accounts).  
 See [paravisium.com](https://paravisium.com) and `docs/MARQUES.md`.
 
 ---

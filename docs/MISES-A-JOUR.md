@@ -35,7 +35,7 @@ PC (build)  --scp/rsync-->  LXC 192.168.1.51
 ```
 
 Tunnel ID : `809cf1b2-2b78-4b69-9a3c-7a149beccdea`  
-Stack fondation : `/opt/paravisium/` (voir [PARAVISIUM-DEPLOI.md](PARAVISIUM-DEPLOI.md)).
+Stack Paravisium : `/opt/paravisium/` (voir [PARAVISIUM-DEPLOI.md](PARAVISIUM-DEPLOI.md)).
 
 ## DNS (une fois)
 
