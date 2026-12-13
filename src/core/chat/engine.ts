@@ -42,7 +42,8 @@ export type ChatPayload =
   | { type: 'call-answer'; callId: string; sdp: string }
   | { type: 'call-ice'; callId: string; candidates: unknown[] }
   | { type: 'call-end'; callId: string; reason: 'hangup' | 'reject' | 'busy' | 'timeout' | 'failed' }
-  | { type: 'relay-offer'; urls: string[]; username: string; credential: string; until: number };
+  | { type: 'relay-offer'; urls: string[]; username: string; credential: string; until: number }
+  | { type: 'privacy-pref'; screenshots: boolean; ephemeralDownload: boolean };
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -121,6 +122,11 @@ function rumorFields(pTags: string[][], payload: ChatPayload, glimiumPeer: boole
     case 'relay-offer':
       kind = KIND.RELAY_OFFER;
       content = JSON.stringify({ urls: payload.urls.slice(0, 4), username: payload.username, credential: payload.credential, until: payload.until });
+      tags = [...p];
+      break;
+    case 'privacy-pref':
+      kind = KIND.PRIVACY_PREF;
+      content = JSON.stringify({ screenshots: Boolean(payload.screenshots), ephemeralDownload: Boolean(payload.ephemeralDownload) });
       tags = [...p];
       break;
     case 'inline-part':

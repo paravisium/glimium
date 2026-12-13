@@ -22,7 +22,50 @@ export const KIND = {
   RELAY_OFFER: 21430,
   /** Message de contrôle de groupe (§5.2 : membres/admins/sujets) — toujours chiffré NIP-17. */
   GROUP_CONTROL: 21417,
+  /** Préférences de confidentialité par conversation (accord mutuel captures/téléchargement éphémère). */
+  PRIVACY_PREF: 21418,
 } as const;
+
+export interface PrivacyPref {
+  screenshots: boolean;
+  ephemeralDownload: boolean;
+}
+
+export interface ConversationPrivacy {
+  mine: PrivacyPref;
+  mineAt: number;
+  peers: Record<string, PrivacyPref & { at: number }>;
+}
+
+export const DEFAULT_PRIVACY: PrivacyPref = { screenshots: false, ephemeralDownload: false };
+
+/**
+ * Accord mutuel strict : une permission n'est active que si moi ET l'autre (ou tous les autres
+ * membres d'un groupe) l'avons activée. Par défaut les deux sont désactivées.
+ */
+export function effectivePrivacy(
+  entry: ConversationPrivacy | undefined,
+  others: string[],
+): {
+  mine: PrivacyPref;
+  screenshots: boolean;
+  ephemeralDownload: boolean;
+  otherScreenshots: boolean;
+  otherEphemeralDownload: boolean;
+} {
+  const mine = entry?.mine ?? DEFAULT_PRIVACY;
+  const peers = entry?.peers ?? {};
+  const list = others.map((p) => p.toLowerCase()).filter(Boolean);
+  const otherScreenshots = list.length > 0 && list.every((p) => Boolean(peers[p]?.screenshots));
+  const otherEphemeralDownload = list.length > 0 && list.every((p) => Boolean(peers[p]?.ephemeralDownload));
+  return {
+    mine,
+    screenshots: Boolean(mine.screenshots && otherScreenshots),
+    ephemeralDownload: Boolean(mine.ephemeralDownload && otherEphemeralDownload),
+    otherScreenshots,
+    otherEphemeralDownload,
+  };
+}
 
 export const FX = [
   'wizz', 'confetti', 'hearts', 'disco', 'boom', 'knock', 'kiss', 'laugh',
@@ -116,6 +159,7 @@ export type ChatType =
   | 'text' | 'effect' | 'file' | 'reaction' | 'delete' | 'profile' | 'seen' | 'typing'
   | 'inline-file' | 'inline-part' | 'call-offer' | 'call-answer' | 'call-ice' | 'call-end' | 'relay-offer'
   | 'group-control'
+  | 'privacy-pref'
   | 'ignored' | 'unknown';
 
 export interface Classified {
@@ -134,6 +178,8 @@ export interface Classified {
   topic?: string;
   /** Contenu décodé d'un message de contrôle de groupe (type === 'group-control'). */
   control?: GroupControl;
+  /** Préférences de confidentialité (type === 'privacy-pref'). */
+  privacy?: PrivacyPref;
 }
 
 const HEX32 = /^[0-9a-f]{64}$/;
@@ -155,6 +201,7 @@ const BY_KIND: Record<number, ChatType> = {
   [KIND.CALL_OFFER]: 'call-offer', [KIND.CALL_ANSWER]: 'call-answer', [KIND.CALL_ICE]: 'call-ice', [KIND.CALL_END]: 'call-end',
   [KIND.RELAY_OFFER]: 'relay-offer',
   [KIND.GROUP_CONTROL]: 'group-control',
+  [KIND.PRIVACY_PREF]: 'privacy-pref',
 };
 
 export function isFx(v: unknown): v is Fx {
@@ -186,6 +233,18 @@ export function classify(r: Pick<Rumor, 'kind' | 'tags' | 'content'>): Classifie
       const parsed = JSON.parse(r.content) as Partial<GroupControl>;
       if (isGroupControlAction(parsed.action) && typeof parsed.gid === 'string' && parsed.gid) {
         out.control = parsed as GroupControl;
+      } else {
+        return { ...out, type: 'unknown', display: 'none' };
+      }
+    } catch {
+      return { ...out, type: 'unknown', display: 'none' };
+    }
+  }
+  if (out.type === 'privacy-pref') {
+    try {
+      const parsed = JSON.parse(r.content) as Partial<PrivacyPref>;
+      if (typeof parsed.screenshots === 'boolean' && typeof parsed.ephemeralDownload === 'boolean') {
+        out.privacy = { screenshots: parsed.screenshots, ephemeralDownload: parsed.ephemeralDownload };
       } else {
         return { ...out, type: 'unknown', display: 'none' };
       }

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { nip19 } from 'nostr-tools';
 import { useApp } from '@/store/app';
-import { freshMedia, setVanishAnimator, useChat, type ChatMsg } from '@/store/chat';
+import { effectivePrivacy, freshMedia, setVanishAnimator, useChat, type ChatMsg } from '@/store/chat';
+import { setScreenCaptureAllowed } from '@/lib/ghost';
 import { createInvite, isGroupKey, listInvites, revokeInvite, rosterOf, useGroups, type GroupInfo, type PendingGroupInvite } from '@/store/groups';
 import { flushOrphanGroup } from '@/store/chat';
 import { decodeInvite } from '@/core/chat/invite';
@@ -765,7 +766,19 @@ function Conversation({ peer, onBack }: { peer: string; onBack: () => void }) {
   const msgs = useChat((s) => s.threads[peer]) ?? [];
   const typingAt = useChat((s) => s.typing[peer] ?? 0);
   const vanish = useChat((s) => s.vanish[peer] ?? 0);
+  const privacyEntry = useChat((s) => s.privacy[peer]);
   const chat = useChat.getState();
+  const others = useMemo(
+    () => (isGroup ? (group ? rosterOf(group, self).filter((p) => p !== self.toLowerCase()) : []) : [peer]),
+    [isGroup, group, self, peer],
+  );
+  const priv = useMemo(() => effectivePrivacy(privacyEntry, others), [privacyEntry, others]);
+  useEffect(() => {
+    void setScreenCaptureAllowed(priv.screenshots);
+    return () => {
+      void setScreenCaptureAllowed(false);
+    };
+  }, [priv.screenshots]);
   const status = useStatus((s) => s.byPubkey[peer]);
   const [text, setText] = useState('');
   const [tray, setTray] = useState(false);
@@ -946,6 +959,10 @@ function Conversation({ peer, onBack }: { peer: string; onBack: () => void }) {
 
   const statusText = typing ? t('chat.typing') : statusLine(status);
   const vanishLabel = t(vanish === 60 ? 'chat.vanish.60' : vanish === 300 ? 'chat.vanish.300' : 'chat.vanish.off');
+  const consentLabel = (allowed: boolean, mineOn: boolean, otherOn: boolean) =>
+    allowed ? 'Autorisé' : mineOn ? 'En attente' : otherOn ? 'Demandé' : 'Bloqué';
+  const pendingCaptureReq = !priv.mine.screenshots && priv.otherScreenshots;
+  const pendingDownloadReq = !priv.mine.ephemeralDownload && priv.otherEphemeralDownload;
 
   return (
     <div className="flex h-full flex-col">
@@ -991,6 +1008,46 @@ function Conversation({ peer, onBack }: { peer: string; onBack: () => void }) {
                 <span aria-hidden className="w-5 text-center text-[18px] leading-none">⏳</span>
                 <span className="flex-1 text-left">{t('chat.vanish.menu')}</span>
                 <span className="text-[13px] font-bold text-brass">{vanish === 60 ? '1 min' : vanish === 300 ? '5 min' : t('chat.vanish.offShort')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !priv.mine.screenshots;
+                  void chat.setPrivacyPref(peer, { screenshots: next });
+                  toast(
+                    next
+                      ? priv.otherScreenshots
+                        ? 'Captures d’écran autorisées (accord mutuel)'
+                        : 'Demande envoyée — en attente de l’autre côté'
+                      : 'Captures d’écran bloquées',
+                  );
+                }}
+              >
+                <span aria-hidden className="w-5 text-center text-[18px] leading-none">📸</span>
+                <span className="flex-1 text-left">Captures d’écran</span>
+                <span className={`text-[13px] font-bold ${priv.screenshots ? 'text-moss' : priv.mine.screenshots || priv.otherScreenshots ? 'text-brass' : 'text-mute'}`}>
+                  {consentLabel(priv.screenshots, priv.mine.screenshots, priv.otherScreenshots)}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !priv.mine.ephemeralDownload;
+                  void chat.setPrivacyPref(peer, { ephemeralDownload: next });
+                  toast(
+                    next
+                      ? priv.otherEphemeralDownload
+                        ? 'Téléchargement éphémère autorisé (accord mutuel)'
+                        : 'Demande envoyée — en attente de l’autre côté'
+                      : 'Téléchargement éphémère bloqué',
+                  );
+                }}
+              >
+                <Icon name="download" className="h-5 w-5" />
+                <span className="flex-1 text-left">Télécharger (éphémère)</span>
+                <span className={`text-[13px] font-bold ${priv.ephemeralDownload ? 'text-moss' : priv.mine.ephemeralDownload || priv.otherEphemeralDownload ? 'text-brass' : 'text-mute'}`}>
+                  {consentLabel(priv.ephemeralDownload, priv.mine.ephemeralDownload, priv.otherEphemeralDownload)}
+                </span>
               </button>
               <button
                 type="button"
@@ -1114,6 +1171,30 @@ function Conversation({ peer, onBack }: { peer: string; onBack: () => void }) {
       ) : null}
 
       <div className="chat-scroll min-h-0 flex-1 overflow-y-auto px-3 py-4" onClick={() => setPicked(null)}>
+        {pendingCaptureReq || pendingDownloadReq ? (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-panel px-3 py-2 text-[13px]">
+            <span className="min-w-0 flex-1 text-ink">
+              {pendingCaptureReq && pendingDownloadReq
+                ? `${name} demande d’autoriser les captures d’écran et le téléchargement éphémère.`
+                : pendingCaptureReq
+                  ? `${name} demande d’autoriser les captures d’écran.`
+                  : `${name} demande d’autoriser le téléchargement en mode éphémère.`}
+            </span>
+            <button
+              type="button"
+              className="btn btn-light btn-sm"
+              onClick={() => {
+                void chat.setPrivacyPref(peer, {
+                  ...(pendingCaptureReq ? { screenshots: true } : {}),
+                  ...(pendingDownloadReq ? { ephemeralDownload: true } : {}),
+                });
+                toast('Accord mutuel activé');
+              }}
+            >
+              Autoriser
+            </button>
+          </div>
+        ) : null}
         <p className="e2e-note">
           <Icon name="lock" className="h-4 w-4" />
           {t('chat.e2e')}
@@ -1198,6 +1279,7 @@ function Conversation({ peer, onBack }: { peer: string; onBack: () => void }) {
                         else chat.hideMessage(peer, m.id);
                       }}
                       showStatus={m.id === lastMine?.id}
+                      allowEphemeralDownload={priv.ephemeralDownload}
                     />
                   );
                 })()
@@ -1357,7 +1439,7 @@ function Conversation({ peer, onBack }: { peer: string; onBack: () => void }) {
 }
 
 function Bubble({
-  m, self, picked, onPick, onZoom, onReact, onDelete, showStatus, stranger, onReport, senderName, allowReport = true,
+  m, self, picked, onPick, onZoom, onReact, onDelete, showStatus, stranger, onReport, senderName, allowReport = true, allowEphemeralDownload = false,
 }: {
   m: ChatMsg;
   self: string;
@@ -1373,11 +1455,14 @@ function Bubble({
   senderName?: string;
   /** Un message de groupe n'a pas un seul « correspondant » à signaler : on masque l'action. */
   allowReport?: boolean;
+  /** Accord mutuel des 2 côtés pour autoriser le téléchargement des médias éphémères. */
+  allowEphemeralDownload?: boolean;
 }) {
   const ephemeral = Boolean(m.ttl || m.expiresAt);
+  const blockDownload = ephemeral && !allowEphemeralDownload;
   const link = !ephemeral && m.type === 'text' ? firstUrl(m.text) : null;
   const canCopyText = !ephemeral && m.type === 'text' && Boolean(m.text.trim());
-  const canDownloadMedia = m.type === 'media' && Boolean(m.media?.url);
+  const canDownloadMedia = !blockDownload && m.type === 'media' && Boolean(m.media?.url);
   const reacts = Object.entries(m.reacts).filter(([, e]) => e);
   const left = m.expiresAt ? Math.max(0, Math.ceil((m.expiresAt - Date.now()) / 1000)) : 0;
   const status =
@@ -1427,8 +1512,8 @@ function Bubble({
             media={m.media}
             stranger={stranger && !m.mine}
             mine={m.mine}
-            ephemeral={ephemeral}
-            onZoom={(src, video, mediaName) => onZoom(src, video, mediaName, false)}
+            blockDownload={blockDownload}
+            onZoom={(src, video, mediaName) => onZoom(src, video, mediaName, blockDownload)}
           />
         ) : (
           <span className="bubble-text"><RichText text={m.text} ephemeral={ephemeral} /></span>
@@ -1535,7 +1620,7 @@ function Media({
   media,
   stranger,
   mine,
-  ephemeral,
+  blockDownload,
   onZoom,
 }: {
   id: string;
@@ -1543,17 +1628,26 @@ function Media({
   media: NonNullable<ChatMsg['media']>;
   stranger: boolean;
   mine: boolean;
-  ephemeral: boolean;
+  blockDownload: boolean;
   onZoom: (src: string, video: boolean, name?: string) => void;
 }) {
   const shown = () => useChat.getState().mediaDisplayed(peer, id);
   // Joue l’apparition une seule fois, pour une photo arrivée pendant cette session.
   const fresh = freshMedia.has(id);
   const isImage = media.mime.startsWith('image/') || media.mime === 'application/octet-stream';
-  const blockSave = undefined;
+  const blockSave = blockDownload
+    ? (e: React.SyntheticEvent) => {
+        e.preventDefault();
+        toast('Téléchargement bloqué (accord mutuel requis)');
+      }
+    : undefined;
   const triggerSave = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (blockDownload) {
+      toast('Téléchargement bloqué (accord mutuel requis)');
+      return;
+    }
     if (!media.url) return;
     void downloadMedia(media.url, media.name).then((ok) => {
       toast(ok ? 'Téléchargé' : 'Téléchargement impossible');
@@ -1614,9 +1708,9 @@ function Media({
           src={media.url}
           alt={media.name || 'Photo'}
           className="bubble-img"
-          draggable={!ephemeral}
+          draggable={!blockDownload}
           onContextMenu={blockSave}
-          onDragStart={ephemeral ? (e) => e.preventDefault() : undefined}
+          onDragStart={blockDownload ? (e) => e.preventDefault() : undefined}
         />
         {media.progress ? <span className="send-beam" style={{ ['--p' as string]: `${Math.round(fracOf(media) * 100)}%` }} aria-hidden /> : null}
       </span>
@@ -1630,17 +1724,21 @@ function Media({
           controls
           playsInline
           controlsList="nodownload"
+          disablePictureInPicture={blockDownload}
+          onContextMenu={blockSave}
           onClick={(e) => e.stopPropagation()}
           className="bubble-img"
         />
-        <button
-          type="button"
-          onClick={triggerSave}
-          className="inline-flex items-center justify-center gap-1.5 self-end rounded-lg bg-black/25 px-2.5 py-1 text-xs font-medium text-inherit hover:bg-black/40"
-        >
-          <Icon name="download" className="h-3.5 w-3.5" />
-          Télécharger
-        </button>
+        {!blockDownload ? (
+          <button
+            type="button"
+            onClick={triggerSave}
+            className="inline-flex items-center justify-center gap-1.5 self-end rounded-lg bg-black/25 px-2.5 py-1 text-xs font-medium text-inherit hover:bg-black/40"
+          >
+            <Icon name="download" className="h-3.5 w-3.5" />
+            Télécharger
+          </button>
+        ) : null}
       </div>
     );
   }
@@ -1667,7 +1765,7 @@ function Media({
             alt={media.name || 'Photo'}
             className="bubble-img"
             animate={fresh}
-            noSave={false}
+            noSave={blockDownload}
             onDone={() => freshMedia.delete(id)}
           />
         </span>
@@ -1683,17 +1781,21 @@ function Media({
             controls
             playsInline
             controlsList="nodownload"
+            disablePictureInPicture={blockDownload}
+            onContextMenu={blockSave}
             onClick={(e) => e.stopPropagation()}
             className="bubble-img"
           />
-          <button
-            type="button"
-            onClick={triggerSave}
-            className="inline-flex items-center justify-center gap-1.5 self-end rounded-lg bg-black/25 px-2.5 py-1 text-xs font-medium text-inherit hover:bg-black/40"
-          >
-            <Icon name="download" className="h-3.5 w-3.5" />
-            Télécharger
-          </button>
+          {!blockDownload ? (
+            <button
+              type="button"
+              onClick={triggerSave}
+              className="inline-flex items-center justify-center gap-1.5 self-end rounded-lg bg-black/25 px-2.5 py-1 text-xs font-medium text-inherit hover:bg-black/40"
+            >
+              <Icon name="download" className="h-3.5 w-3.5" />
+              Télécharger
+            </button>
+          ) : null}
         </div>
       </SafeMedia>
     );
@@ -1707,6 +1809,13 @@ function Media({
         onClick={(e) => e.stopPropagation()}
         className="bubble-audio"
       />
+    );
+  }
+  if (blockDownload) {
+    return (
+      <span className="bubble-text" onContextMenu={blockSave}>
+        ⏳ 📎 {media.name || 'Fichier'} (téléchargement bloqué)
+      </span>
     );
   }
   return (
