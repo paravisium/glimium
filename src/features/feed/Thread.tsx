@@ -1,3 +1,4 @@
+import { useSideSwipe } from './flow';
 import { useEffect, useRef, useState } from 'react';
 import { useApp } from '@/store/app';
 import { NoteCard } from '@/features/feed/NoteCard';
@@ -8,6 +9,7 @@ import { displayName } from '@/lib/display';
 export function Thread() {
   const id = useApp((s) => s.threadId);
   const root = useApp((s) => s.threadRoot);
+  const notes = useApp((s) => s.notes);
   const replies = useApp((s) => s.threadReplies);
   const parent = useApp((s) => s.threadParent);
   const focus = useApp((s) => s.threadFocus);
@@ -23,8 +25,10 @@ export function Thread() {
     if (focus) input.current?.focus();
   }, [focus, parent?.id]);
 
+  const swipe = useSideSwipe('right', close);
   if (!id) return null;
 
+  const citations = notes.filter(n => n.event.kind === 1 && n.event.tags.some(tag => tag[0] === 'q' && tag[1] === id));
   const parentName = parent
     ? displayName(profiles[parent.pubkey], parent.pubkey)
     : root
@@ -46,13 +50,19 @@ export function Thread() {
         <h2>Conversation</h2>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div {...swipe} className="min-h-0 flex-1 overflow-y-auto">
         {root ? (
           <NoteCard note={root} mode="thread" />
         ) : (
           <p className="px-8 py-10 text-center text-[15px] text-mute">Chargement…</p>
         )}
 
+        {citations.length > 0 && (
+          <details key={id} className="flow-details">
+            <summary>Citations dans ton fil</summary>
+            {citations.map(n => <NoteCard key={n.event.id} note={n} mode="embedded" />)}
+          </details>
+        )}
         {replies.length === 0 ? (
           <div className="empty" style={{ paddingTop: 32 }}>
             <Icon name="comment" className="h-10 w-10 text-brass" />

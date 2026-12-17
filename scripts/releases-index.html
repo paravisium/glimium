@@ -29,7 +29,7 @@
   <div class="card">
     <h2>Android</h2>
     <p>APK à installer (autorise une fois les sources inconnues). Les mises à jour se vérifient dans l’app.</p>
-    <a class="btn" id="apk" href="Glimium-0.1.26.apk">Télécharger l’APK 0.1.26</a>
+    <a class="btn" id="apk" href="Glimium-0.2.11.apk">Télécharger l’APK 0.2.11</a>
   </div>
 
   <div class="card">
@@ -41,9 +41,9 @@
   <div class="card">
     <h2>Bureau</h2>
     <ul id="desk">
-      <li><a class="more" id="linux" href="Glimium_0.1.26_amd64.AppImage">Linux AppImage 0.1.26</a></li>
-      <li><a class="more" id="deb" href="Glimium_0.1.26_amd64.deb">Linux .deb 0.1.26</a></li>
-      <li><a class="more" id="win" href="Glimium_0.1.26_x64-portable.exe">Windows portable 0.1.26</a></li>
+      <li><a class="more" id="linux" href="Glimium_0.2.11_amd64.AppImage">Linux AppImage 0.2.11</a></li>
+      <li><a class="more" id="deb" href="Glimium_0.2.11_amd64.deb">Linux .deb 0.2.11</a></li>
+      <li hidden><a class="more" id="win">Windows</a></li>
     </ul>
   </div>
 
@@ -52,10 +52,14 @@
 <script>
 fetch('info.json',{cache:'no-store'}).then(r=>r.json()).then(function(i){
   document.getElementById('sub').textContent = 'Version '+(i.version||'')+(i.notes?' — '+i.notes:'');
-  if(i.apk) document.getElementById('apk').href = i.apk.split('/').pop();
-  if(i.linux){ var a=document.getElementById('linux'); a.href=i.linux.split('/').pop(); }
-  if(i.deb){ var a=document.getElementById('deb'); a.href=i.deb.split('/').pop(); }
-  if(i.windows){ var a=document.getElementById('win'); a.href=i.windows.split('/').pop(); }
+  const labels = {apk:'Télécharger l’APK',linux:'Linux AppImage',deb:'Linux .deb',windows:'Windows'};
+  for (const [platform, label] of Object.entries(labels)) {
+    const link = document.getElementById(platform === 'windows' ? 'win' : platform);
+    (link.closest('li') || link).hidden = !i[platform];
+    if (!i[platform]) continue;
+    link.href = './' + i[platform].split('/').pop();
+    link.textContent = label + ' ' + i.version;
+  }
 }).catch(function(){});
 </script>
 </body>

@@ -1,8 +1,9 @@
+import { illuminate, useSideSwipe } from './flow';
 import { useEffect, useRef, useState } from 'react';
 import type { NoteView } from '@/store/app';
 import { useApp } from '@/store/app';
 import { displayName, extractMedia, splitFeedMedia, stripUrls } from '@/lib/display';
-import { RichText } from '@/ui/rich-text';
+import { RichText, splitLinks } from '@/ui/rich-text';
 import { safeMime } from '@/lib/safe-mime';
 import { relativeTime } from '@/lib/time';
 import { Avatar } from '@/ui/avatar';
@@ -35,10 +36,13 @@ function trustLabel(trust: NoteView['trust'], swarm: boolean): string {
 export function NoteCard({
   note,
   mode = 'feed',
+  onRead,
 }: {
   note: NoteView;
+  onRead?: (item: HTMLElement | null) => void;
   mode?: 'feed' | 'thread' | 'reply' | 'embedded' | 'preview';
 }) {
+  const setSearch = useApp((s) => s.setSearch);
   const react = useApp((s) => s.react);
   const repost = useApp((s) => s.repost);
   const openQuote = useApp((s) => s.openQuote);
@@ -122,7 +126,7 @@ export function NoteCard({
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [playingInline]);
+  }, [playingInline, Boolean(onRead)]);
 
   useEffect(() => {
     const el = ref.current;
@@ -138,7 +142,7 @@ export function NoteCard({
     );
     io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [Boolean(onRead)]);
 
   useEffect(() => {
     if (!showMedia || !hash) return;
@@ -194,11 +198,30 @@ export function NoteCard({
     void openThread(dest.event.id, intent, { id: dest.event.id, pubkey: dest.event.pubkey });
   }
 
+  const swipe = useSideSwipe('left', () => {
+    const dest = original ?? note;
+    void openThread(dest.event.id, 'read', { id: dest.event.id, pubkey: dest.event.pubkey });
+  });
+
   // Publication retirée par signalement, auteur bloqué, ou sensible en mode « Masquer ».
   if (hiddenByReport || banned || (sensitive && nsfwMode === 'hide')) return null;
   const veiled = Boolean(sensitive) && !unveiled && (sensitive === 'gore' || nsfwMode === 'blur');
 
+  if (onRead) {
+    const summary = veiled ? 'Contenu sensible' : originalGone ? 'Publication retirée' :
+      isRepost ? t('note.shared') : text || (voice ? 'Message vocal' : 'Média');
+    return (
+      <button type="button" className="flow-summary" onClick={e => onRead(e.currentTarget.closest('.flow-item'))}>
+        <Avatar pubkey={event.pubkey} picture={profile?.picture} name={name} size={34} />
+        <span><small>{name} · {relativeTime(event.created_at)}</small><strong>{summary}</strong></span>
+        <span aria-hidden>›</span>
+      </button>
+    );
+  }
+
   const menu: MenuItem[] = [];
+  const sources = mode === 'thread' && !veiled && !originalGone && !original
+    ? [...new Set(splitLinks(text).flatMap(part => 'url' in part ? [part.url] : []))] : [];
   const noteLink = text ? firstUrl(text) : null;
   if (!veiled && text) {
     menu.push({
@@ -235,7 +258,6 @@ export function NoteCard({
   // Le bouton « Suivre » disparaît une fois la personne suivie (un « ✓ » le remplace un court instant).
   const showFollow = !mine && !compact && viewing !== event.pubkey && (!following || justFollowed);
 
-  const setSearch = useApp((s) => s.setSearch);
   const needsClamp = !inThread && !expanded && (text.length > 320 || text.split('\n').length > 6);
   const displayText = needsClamp
     ? (() => {
@@ -255,6 +277,7 @@ export function NoteCard({
   const card = (
     <article
       ref={ref}
+      {...(mode === 'feed' && !veiled ? swipe : {})}
       className={`note ${nested ? 'note-embed' : ''} ${preview ? 'note-preview' : compact && !nested ? 'note-compact' : ''} ${showTopReply ? 'note-has-reply' : ''}`}
     >
       <div className="note-av-col">
@@ -407,11 +430,11 @@ export function NoteCard({
           >
             {showMedia && mediaSrc && !isVideo ? (
               <SafeMedia src={mediaSrc === ghost ? null : mediaSrc} cacheKey={mediaScanKey} sensitive={unveiled ? null : sensitive} stranger={stranger} compact={compact}>
-                <img src={mediaSrc} alt="" loading="lazy" decoding="async" className="max-h-[24rem] w-full object-cover sm:max-h-[30rem]" />
+                <img onLoad={e => illuminate(e.currentTarget)} src={mediaSrc} alt="" loading="lazy" decoding="async" className="max-h-[24rem] w-full object-cover sm:max-h-[30rem]" />
               </SafeMedia>
             ) : showMedia && mediaSrc && isVideo && posterSrc ? (
               <SafeMedia src={posterSrc} cacheKey={`${mediaScanKey}:poster`} sensitive={unveiled ? null : sensitive} stranger={stranger} compact={compact}>
-                <img src={posterSrc} alt="" loading="lazy" decoding="async" className="max-h-[24rem] w-full object-cover sm:max-h-[30rem]" />
+                <img onLoad={e => illuminate(e.currentTarget)} src={posterSrc} alt="" loading="lazy" decoding="async" className="max-h-[24rem] w-full object-cover sm:max-h-[30rem]" />
                 <span className="note-video-play" aria-hidden>
                   <svg viewBox="0 0 24 24" className="h-7 w-7 translate-x-[1.5px]" fill="currentColor">
                     <path d="M8 5.14v14l11-7-11-7z" />
@@ -478,6 +501,12 @@ export function NoteCard({
           </div>
         ) : null}
 
+        {sources.length > 0 && (
+          <details className="flow-details">
+            <summary>Liens de la publication</summary>
+            {sources.map(url => <div key={url}><RichText text={url} /></div>)}
+          </details>
+        )}
         {nested ? null : (
           <footer className="note-actions">
             <button

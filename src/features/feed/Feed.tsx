@@ -1,3 +1,5 @@
+import { useFlow } from './flow';
+import './flow.css';
 import { t } from '@/lib/i18n';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/store/app';
@@ -96,6 +98,7 @@ export function Feed() {
   const [hidden, setHidden] = useState(false);
   const [showTop, setShowTop] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const { quick, switchView } = useFlow(scrollRef, notes);
   const lastY = useRef(0);
   const seen = lastVisit();
 
@@ -131,7 +134,7 @@ export function Feed() {
   return (
     <div
       ref={scrollRef}
-      className="scroll"
+      className={quick ? "scroll flow quick" : "scroll flow"}
       onScroll={(e) => {
         const y = e.currentTarget.scrollTop;
         setShowTop(y > 520);
@@ -160,6 +163,12 @@ export function Feed() {
             {t('feed.recent')}
           </button>
           <span className="feed-tabs-end">
+            <button type="button" className="icon-btn flow-toggle" aria-pressed={quick}
+              title={quick ? 'Lecture' : 'Vue rapide'} aria-label="Vue rapide" onClick={() => switchView()}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d={quick ? 'M4 5h16M4 12h16M4 19h16' : 'M3 10v4M8 7v10M13 3v18M18 7v10M23 10v4'} />
+              </svg>
+            </button>
             <button
               type="button"
               className="icon-btn"
@@ -269,7 +278,9 @@ export function Feed() {
                   </span>
                 </div>
               ) : null}
-              <NoteCard note={n} />
+              <div className="flow-item">
+                <NoteCard note={n} onRead={quick ? switchView : undefined} />
+              </div>
             </Fragment>
           ))}
           <div className="feed-end" aria-hidden>

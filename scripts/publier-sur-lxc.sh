@@ -101,8 +101,10 @@ PC
   else
     stop "AppDir absent après build : $APPDIR"
   fi
-  find "$CARGO_TARGET_DIR/release/bundle" -type f \( -name '*.AppImage' -o -name '*.sig' -o -name '*.AppImage.tar.gz' -o -name '*.deb' -o -name 'latest.json' \) \
-    -exec cp -t "$STAGE/releases/" {} + 2>/dev/null || true
+  # Ne publier que les fichiers de cette version, même si le répertoire contient d'anciens builds.
+  IMAGE="$CARGO_TARGET_DIR/release/bundle/appimage/Glimium_${V}_amd64.AppImage"
+  cp "$IMAGE" "$IMAGE.sig" "$STAGE/releases/"
+  find "$CARGO_TARGET_DIR/release/bundle/deb" -type f -name "Glimium_${V}_*.deb" -exec cp -t "$STAGE/releases/" {} +
   # latest.json : généré si Tauri ne l’a pas écrit, URLs absolues vers le canal Paravisium
   python3 - "$STAGE/releases" "$ORIGIN/releases" "$V" "$NOTES" <<'PY'
 import json, sys, os, glob, datetime
