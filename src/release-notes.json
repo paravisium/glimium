@@ -1,4 +1,22 @@
 {
+  "0.2.11": {
+    "kind": "feat",
+    "title": "Glimium Flow — parcourir le fil et retrouver sa place",
+    "items": [
+      {
+        "type": "feat",
+        "text": "Touche l’icône en forme d’onde pour parcourir les publications en vue rapide. Sélectionne une ligne pour reprendre la lecture à cet endroit."
+      },
+      {
+        "type": "feat",
+        "text": "Glisse vers la gauche sur le texte pour ouvrir la discussion, puis vers la droite pour revenir au fil. Retrouve les liens et les citations disponibles dans la discussion."
+      },
+      {
+        "type": "feat",
+        "text": "Le fil met en lumière la publication en cours de lecture et réduit les effets pendant le défilement rapide."
+      }
+    ]
+  },
   "0.2.10": {
     "kind": "feat",
     "title": "Clé matérielle Klenium (ESP32-C3) en USB-C et Bluetooth BLE",
