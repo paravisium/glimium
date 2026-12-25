@@ -51,3 +51,12 @@ diagnostic/
 *.deb
 *.AppImage
 *.sig
+
+# Fichiers locaux de production
+/scripts/creer-lxc-paravisium.sh
+/scripts/deploy-paravisium.sh
+/scripts/dns-paravisium-tunnel.sh
+/scripts/publier-code-forge.sh
+/scripts/publier-sur-lxc.sh
+/deploy/lxc
+/deploy/paravisium-lxc

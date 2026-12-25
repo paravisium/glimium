@@ -109,11 +109,7 @@ bash scripts/install-desktop.sh
 glimium
 ```
 
-Publish signed updates (Paravisium LXC channel, **without** shipping the private key):
-
-```bash
-bash scripts/publier-sur-lxc.sh --avec-bureau
-```
+For signed updates, see [the release guide](docs/MISES-A-JOUR.md).
 
 Filtered sources on the forge (no secrets / `.env` / keys):
 

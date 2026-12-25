@@ -108,8 +108,8 @@ bash scripts/install-desktop.sh
 # Windows x64 (signed NSIS installer + portable zip, from Linux via MinGW + NSIS)
 npm run desktop:windows
 
-# Publish all platforms to Paravisium LXC
-bash scripts/publier-sur-lxc.sh --avec-apk --avec-bureau --avec-windows
+# Build the web application
+npm run build
 
 # Deploy your own free Nostr relay on Cloudflare Workers
 cd tools/relay-worker && npm install && npx wrangler login && npx wrangler deploy
@@ -258,8 +258,8 @@ bash scripts/install-desktop.sh
 # Windows x64 (installateur NSIS signé + archive portable .zip depuis Linux)
 npm run desktop:windows
 
-# Publier toutes les plateformes sur le LXC Paravisium
-bash scripts/publier-sur-lxc.sh --avec-apk --avec-bureau --avec-windows
+# Compiler la version web
+npm run build
 
 # Déployer son propre relais Nostr gratuit sur Cloudflare Workers
 cd tools/relay-worker && npm install && npx wrangler login && npx wrangler deploy

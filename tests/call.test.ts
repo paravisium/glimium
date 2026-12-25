@@ -88,7 +88,7 @@ describe('relais prêtés par les contacts', () => {
   });
 
   it('refuse les adresses locales, les offres périmées et les champs bizarres', () => {
-    const ok = parseRelayOffer(JSON.stringify({ urls: ['turn:203.0.113.5:3478?transport=udp', 'turn:192.168.1.2:3478', 'turn:[fd00::1]:3478', 'http://x'], username: 'u', credential: 'c', until }));
+    const ok = parseRelayOffer(JSON.stringify({ urls: ['turn:203.0.113.5:3478?transport=udp', 'turn:192.168.99.9:3478', 'turn:[fd00::1]:3478', 'http://x'], username: 'u', credential: 'c', until }));
     assert.deepEqual(ok?.urls, ['turn:203.0.113.5:3478?transport=udp']);
     assert.equal(parseRelayOffer(JSON.stringify({ urls: ['turn:10.0.0.1:3478'], username: 'u', credential: 'c', until })), null);
     assert.equal(parseRelayOffer(JSON.stringify({ urls: ['turn:203.0.113.5:3478'], username: 'u', credential: 'c', until: 5 })), null);
