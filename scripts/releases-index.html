@@ -29,22 +29,22 @@
   <div class="card">
     <h2>Android</h2>
     <p>APK à installer (autorise une fois les sources inconnues). Les mises à jour se vérifient dans l’app.</p>
-    <a class="btn" id="apk" href="Glimium-0.2.13.apk">Télécharger l’APK 0.2.13</a>
+    <a class="btn" id="apk" href="Glimium-0.2.14.apk">Télécharger l’APK 0.2.14</a>
   </div>
 
   <div class="card">
     <h2>iPhone / iPad</h2>
-    <p>L’application iOS est distribuée en fichier IPA natif (la version web PWA a été retirée pour des raisons de sécurité).</p>
-    <p hidden><a class="more" id="ios">IPA iOS</a> · Fichier non signé. Une signature est nécessaire avant installation.</p>
+    <p>Application iOS native au format IPA (non signée : à installer via AltStore, SideStore ou Sideloadly).</p>
+    <a class="btn mint" id="ios" href="Glimium-0.2.12-unsigned.ipa">Télécharger l’IPA iOS</a>
   </div>
 
   <div class="card">
     <h2>Bureau</h2>
     <ul id="desk">
-      <li><a class="more" id="linux" href="Glimium_0.2.13_amd64.AppImage">Linux AppImage 0.2.13</a></li>
-      <li><a class="more" id="deb" href="Glimium_0.2.13_amd64.deb">Linux .deb 0.2.13</a></li>
-      <li hidden><a class="more" id="win">Windows</a> · Sans signature éditeur Windows</li>
-      <li hidden><a class="more" id="macos">macOS</a> · Intel et Apple Silicon, sans notarisation Apple</li>
+      <li><a class="more" id="linux" href="Glimium_0.2.14_amd64.AppImage">Linux AppImage 0.2.14</a></li>
+      <li><a class="more" id="deb" href="Glimium_0.2.14_amd64.deb">Linux .deb 0.2.14</a></li>
+      <li><a class="more" id="win" href="Glimium_0.2.12_x64-setup.exe">Windows (.exe)</a> · Sans signature éditeur Windows</li>
+      <li><a class="more" id="macos" href="Glimium_0.2.12_universal.dmg">macOS (.dmg universel)</a> · Intel et Apple Silicon, sans notarisation Apple</li>
     </ul>
   </div>
 
@@ -60,13 +60,14 @@
 <script>
 fetch('info.json',{cache:'no-store'}).then(r=>r.json()).then(function(i){
   document.getElementById('sub').textContent = 'Version '+(i.version||'')+(i.notes?' — '+i.notes:'');
-  const labels = {apk:'Télécharger l’APK',linux:'Linux AppImage',deb:'Linux .deb',windows:'Windows',macos:'macOS DMG',ios:'IPA iOS'};
+  const labels = {apk:'Télécharger l’APK',linux:'Linux AppImage',deb:'Linux .deb',windows:'Windows',macos:'macOS DMG',ios:'Télécharger l’IPA iOS'};
   for (const [platform, label] of Object.entries(labels)) {
     const link = document.getElementById(platform === 'windows' ? 'win' : platform);
-    (link.closest('li,p') || link).hidden = !i[platform];
     if (!i[platform]) continue;
-    link.href = './' + i[platform].split('/').pop();
-    link.textContent = label + ' ' + i.version;
+    const fname = i[platform].split('/').pop();
+    const verMatch = fname.match(/(\d+\.\d+\.\d+)/);
+    link.href = './' + fname;
+    link.textContent = label + ' ' + (verMatch ? verMatch[1] : i.version);
   }
 }).catch(function(){});
 </script>

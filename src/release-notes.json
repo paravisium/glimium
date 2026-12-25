@@ -1,4 +1,18 @@
 {
+  "0.2.14": {
+    "kind": "security",
+    "title": "Vérification Schnorr complète et anti-SSRF DNS",
+    "items": [
+      {
+        "type": "security",
+        "text": "Vérification stricte des signatures Schnorr étendue à get(), query() et à l’entrée de ingestEvent() (aucun événement forgé ne peut entrer, y compris via quotes ou reposts)."
+      },
+      {
+        "type": "security",
+        "text": "Protection anti-SSRF par résolution DNS réelle dans glimium-bot (blocage des domaines wildcard vers le LAN, des points finaux et des adresses IPv4-mapped IPv6)."
+      }
+    ]
+  },
   "0.2.13": {
     "kind": "security",
     "title": "Durcissement sécurité (audit) et notifications Android",
