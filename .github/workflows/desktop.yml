@@ -5,6 +5,11 @@ name: Bureau (Linux, Windows, macOS)
 
 on:
   workflow_dispatch:
+    inputs:
+      apple_tag:
+        description: "Version Apple à reconstruire sur macOS 26 (ex. v0.2.12). Laisser vide pour la compilation habituelle."
+        type: string
+        required: false
   push:
     tags: ['v*']
 
@@ -16,24 +21,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: ubuntu-22.04
-            args: --bundles deb,appimage
-          - os: windows-latest
-            args: --bundles nsis
-          - os: macos-15
-            args: --target universal-apple-darwin --bundles app,dmg
+        os: ${{ fromJSON(inputs.apple_tag && '["macos-26"]' || '["ubuntu-22.04","windows-latest","macos-15"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.apple_tag && format('refs/tags/{0}', inputs.apple_tag) || github.sha }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.os == 'macos-15' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ startsWith(matrix.os, 'macos-') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
@@ -61,9 +63,9 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          args: ${{ matrix.args || '' }}
-          tagName: ${{ env.SIGNED_BUILD == 'true' && startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
-          releaseName: ${{ env.SIGNED_BUILD == 'true' && startsWith(github.ref, 'refs/tags/v') && format('Glimium {0}', github.ref_name) || '' }}
+          args: ${{ runner.os == 'macOS' && '--target universal-apple-darwin --bundles app,dmg' || runner.os == 'Windows' && '--bundles nsis' || '--bundles deb,appimage' }}
+          tagName: ${{ !inputs.apple_tag && env.SIGNED_BUILD == 'true' && startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+          releaseName: ${{ !inputs.apple_tag && env.SIGNED_BUILD == 'true' && startsWith(github.ref, 'refs/tags/v') && format('Glimium {0}', github.ref_name) || '' }}
           releaseDraft: true
           includeUpdaterJson: ${{ env.SIGNED_BUILD == 'true' }}
       - uses: actions/upload-artifact@v4

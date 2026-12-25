@@ -5,6 +5,11 @@ name: iOS (IPA non signée)
 
 on:
   workflow_dispatch:
+    inputs:
+      apple_tag:
+        description: "Version Apple à reconstruire sur macOS 26 (ex. v0.2.12). Laisser vide pour la compilation habituelle."
+        type: string
+        required: false
   push:
     tags: ['v*']
 
@@ -13,10 +18,13 @@ permissions:
 
 jobs:
   ipa:
-    runs-on: macos-15
+    runs-on: ${{ inputs.apple_tag && 'macos-26' || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.apple_tag && format('refs/tags/{0}', inputs.apple_tag) || github.sha }}
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
@@ -35,9 +43,15 @@ jobs:
         run: npx cap sync ios
 
       - name: Compilation (sans signature)
+        env:
+          APPLE_TAG: ${{ inputs.apple_tag }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           [ "$GITHUB_REF_TYPE" = "tag" ] || VERSION="0.0.${GITHUB_RUN_NUMBER}"
+          if [ -n "$APPLE_TAG" ]; then
+            VERSION=$(node -p "require('./package.json').version")
+            test "$APPLE_TAG" = "v$VERSION"
+          fi
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
@@ -56,7 +70,7 @@ jobs:
           path: Glimium-unsigned.ipa
 
       - name: Joindre à la publication (tag v*)
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: ${{ !inputs.apple_tag && startsWith(github.ref, 'refs/tags/v') }}
         uses: softprops/action-gh-release@v2
         with:
           files: Glimium-unsigned.ipa
