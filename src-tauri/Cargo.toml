@@ -1,6 +1,6 @@
 [package]
 name = "glimium"
-version = "0.2.12"
+version = "0.2.13"
 description = "Glimium — messagerie et réseau social libres"
 edition = "2021"
 publish = false
