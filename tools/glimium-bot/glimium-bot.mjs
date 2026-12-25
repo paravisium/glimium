@@ -4573,8 +4573,11 @@ __export(bot_exports, {
   Bot: () => Bot,
   DEFAULT_RELAYS: () => DEFAULT_RELAYS,
   FX: () => FX,
-  isSafeRemoteRelayUrl: () => isSafeRemoteRelayUrl
+  isPrivateIp: () => isPrivateIp,
+  isSafeRemoteRelayUrl: () => isSafeRemoteRelayUrl,
+  resolveAndVerifyRemoteRelayUrl: () => resolveAndVerifyRemoteRelayUrl
 });
+import { lookup } from "node:dns/promises";
 function strictVerifyEvent(ev) {
   if (!ev?.id || !ev.sig) return false;
   try {
@@ -4591,6 +4594,45 @@ function strictVerifyEvent(ev) {
     return false;
   }
 }
+function isPrivateIp(rawIp) {
+  const ip = rawIp.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(ip)) {
+    const parts = ip.split(".").map(Number);
+    if (parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+  if (ip.includes(":")) {
+    if (ip === "::" || ip === "::1") return true;
+    if (ip.startsWith("::ffff:")) {
+      const tail = ip.slice(7);
+      if (/^\d+\.\d+\.\d+\.\d+$/.test(tail)) return isPrivateIp(tail);
+      const hex = tail.split(":");
+      if (hex.length === 2) {
+        const hi = parseInt(hex[0], 16);
+        const lo = parseInt(hex[1], 16);
+        if (!Number.isNaN(hi) && !Number.isNaN(lo)) {
+          return isPrivateIp(`${hi >> 8 & 255}.${hi & 255}.${lo >> 8 & 255}.${lo & 255}`);
+        }
+      }
+      return true;
+    }
+    const first = parseInt(ip.split(":")[0] || "0", 16);
+    if (!Number.isNaN(first)) {
+      if ((first & 65024) === 64512) return true;
+      if ((first & 65472) === 65152) return true;
+      if ((first & 65280) === 65280) return true;
+    }
+    return false;
+  }
+  return true;
+}
 function isSafeRemoteRelayUrl(raw) {
   if (!raw || typeof raw !== "string" || raw.length > 256) return false;
   if (isRetiredEndpoint(raw)) return false;
@@ -4601,25 +4643,33 @@ function isSafeRemoteRelayUrl(raw) {
     return false;
   }
   if (u.protocol !== "wss:") return false;
-  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
-  if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".lan") || host.endsWith(".home")) {
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
+  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".lan") || host.endsWith(".home")) {
     return false;
   }
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
-    const [a, b] = host.split(".").map(Number);
-    if (a === 0 || a === 10 || a === 127) return false;
-    if (a === 169 && b === 254) return false;
-    if (a === 172 && b >= 16 && b <= 31) return false;
-    if (a === 192 && b === 168) return false;
-    if (a === 100 && b >= 64 && b <= 127) return false;
-    if (a >= 224) return false;
-  }
-  if (host.includes(":")) {
-    if (host === "::1" || host === "::" || host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80:") || host.startsWith("::ffff:")) {
-      return false;
-    }
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(":")) {
+    return !isPrivateIp(host);
   }
   return true;
+}
+async function resolveAndVerifyRemoteRelayUrl(raw) {
+  if (!isSafeRemoteRelayUrl(raw)) return false;
+  let host;
+  try {
+    host = new URL(raw).hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
+  } catch {
+    return false;
+  }
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(":")) {
+    return !isPrivateIp(host);
+  }
+  try {
+    const addrs = await lookup(host, { all: true, verbatim: true });
+    if (!addrs.length) return false;
+    return addrs.every((a) => !isPrivateIp(a.address));
+  } catch {
+    return false;
+  }
 }
 function parseKey(raw) {
   const v = (raw ?? "").trim();
@@ -4663,15 +4713,23 @@ var init_bot = __esm({
       closed = false;
       url;
       lastUsed = Date.now();
+      checkDns;
       onEvent;
       log;
-      constructor(url, onEvent, log) {
+      constructor(url, onEvent, log, checkDns = false) {
         this.url = url;
         this.onEvent = onEvent;
         this.log = log;
-        this.connect();
+        this.checkDns = checkDns;
+        void this.connect();
       }
-      connect() {
+      async connect() {
+        if (this.closed) return;
+        if (this.checkDns && !await resolveAndVerifyRemoteRelayUrl(this.url)) {
+          this.log(`relais bloqu\xE9 (SSRF/DNS) : ${this.url}`);
+          this.close();
+          return;
+        }
         if (this.closed) return;
         let ws;
         try {
@@ -4970,7 +5028,7 @@ ${lines.join("\n")}` : "\xC9cris-moi simplement un message.");
             this.conns = this.conns.filter((x) => x !== victim);
           }
         }
-        c = new RelayConn(url, (ev, u) => this.onWrap(ev, u), this.opts.log);
+        c = new RelayConn(url, (ev, u) => this.onWrap(ev, u), this.opts.log, !defaultSet.has(url));
         this.conns.push(c);
         return c;
       }
@@ -4995,7 +5053,11 @@ ${lines.join("\n")}` : "\xC9cris-moi simplement un message.");
           });
           for (const c of this.conns.slice(0, this.opts.relays.length)) c.sub(id, [{ kinds: [10050], authors: [peer], limit: 1 }]);
         });
-        const urls = [.../* @__PURE__ */ new Set([...found, ...this.opts.relays])].filter((url) => this.opts.relays.includes(url) || isSafeRemoteRelayUrl(url)).slice(0, 8);
+        const verifiedFound = [];
+        for (const u of found) {
+          if (this.opts.relays.includes(u) || await resolveAndVerifyRemoteRelayUrl(u)) verifiedFound.push(u);
+        }
+        const urls = [.../* @__PURE__ */ new Set([...verifiedFound, ...this.opts.relays])].slice(0, 8);
         if (this.dmRelays.size > 2e3) this.dmRelays.clear();
         this.dmRelays.set(peer, { at: Date.now(), urls });
         return urls;
@@ -5196,7 +5258,9 @@ export {
   DEFAULT_RELAYS,
   FX,
   generateKeyPair,
-  isSafeRemoteRelayUrl
+  isPrivateIp,
+  isSafeRemoteRelayUrl,
+  resolveAndVerifyRemoteRelayUrl
 };
 /*! Bundled license information:
 

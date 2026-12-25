@@ -163,7 +163,7 @@ describe('sécurité', () => {
     assert.match(browse, /escapeHtml\(part\)/);
     assert.match(browse, /fetch\(base \+ 'src\/' \+ meta\.path\)/);
     const relayWorker = readFileSync('tools/relay-worker/src/index.js', 'utf8');
-    assert.match(relayWorker, /canRead\(ev,\s*meta\)/);
+    assert.match(relayWorker, /canRead\(ev,\s*meta/);
     const mainAct = readFileSync('android/app/src/main/java/app/glimium/MainActivity.java', 'utf8');
     assert.match(mainAct, /isKeyguardLocked/);
     assert.match(mainAct, /glimium:lockscreen-call/);
@@ -275,9 +275,13 @@ describe('sécurité', () => {
   });
 
   it('audit #6569/#6570/#6571/#6572 : verifyEvent WS, ACL voice-mesh, swarm sans XOR/nsec, anti-amplification seeder', () => {
-    // #6569 : le chemin WebSocket de relay-pool vérifie la signature Schnorr avant de livrer un événement
+    // #6569 (complet) : subscribe(), get(), query() ET ingestEvent() vérifient strictement la signature Schnorr
     const pool = readFileSync('src/core/network/relay-pool.ts', 'utf8');
     assert.match(pool, /onevent\s*=\s*\(event:\s*NostrEvent\)\s*=>[\s\S]*?strictVerifyEvent\(event\)/);
+    assert.match(pool, /async get\([\s\S]*?strictVerifyEvent\(ev\)/);
+    assert.match(pool, /async query\([\s\S]*?\.filter\(strictVerifyEvent\)/);
+    const ingest = readFileSync('src/engine/ingest.ts', 'utf8');
+    assert.match(ingest, /export async function ingestEvent[\s\S]*?if \(!strictVerifyTopLevel\(event\)\) return null;/);
 
     // #6570 : voice-mesh vérifie la signature, filtre par #room opaque (hashé) et impose une ACL (isFollowed / allowedRoomPeers)
     const voice = readFileSync('src/core/network/voice-mesh.ts', 'utf8');
@@ -309,5 +313,34 @@ describe('sécurité', () => {
     assert.match(bot, /if \(!this\.opts\.relays\.includes\(url\)\) return;/);
     assert.match(bot, /MAX_DYNAMIC_CONNS/);
     assert.match(bot, /isSafeRemoteRelayUrl/);
+    assert.match(bot, /resolveAndVerifyRemoteRelayUrl/);
+  });
+
+  it('bot anti-SSRF (lexical + résolution DNS) : bloque trailing-dot, IPv4-mapped IPv6 et wildcard DNS (nip.io / localtest.me)', async () => {
+    const { isSafeRemoteRelayUrl, isPrivateIp, resolveAndVerifyRemoteRelayUrl } = await import('../tools/glimium-bot/src/bot');
+    // Cas lexicaux (dont trailing dot)
+    for (const bad of [
+      'ws://relay.example.com/',
+      'wss://127.0.0.1/',
+      'wss://127.0.0.1./',
+      'wss://192.168.1.51/',
+      'wss://192.168.1.51./',
+      'wss://localhost./',
+      'wss://relay.internal./',
+      'wss://relay.lan/',
+      'wss://relay.local./',
+      'wss://[::1]/',
+      'wss://[::ffff:192.168.1.51]/',
+    ]) {
+      assert.equal(isSafeRemoteRelayUrl(bad), false, `devrait refuser ${bad}`);
+    }
+    assert.equal(isPrivateIp('::ffff:7f00:1'), true);
+    assert.equal(isPrivateIp('::ffff:c0a8:133'), true);
+    assert.equal(isPrivateIp('1.1.1.1'), false);
+
+    // Cas DNS wildcard (résolution réelle vers espace privé)
+    assert.equal(await resolveAndVerifyRemoteRelayUrl('wss://127.0.0.1.nip.io/'), false);
+    assert.equal(await resolveAndVerifyRemoteRelayUrl('wss://192.168.1.51.nip.io/'), false);
+    assert.equal(await resolveAndVerifyRemoteRelayUrl('wss://localtest.me/'), false);
   });
 });

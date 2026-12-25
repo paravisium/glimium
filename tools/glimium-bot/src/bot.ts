@@ -13,6 +13,7 @@
  *
  * Mode d'emploi complet : docs/DEV-BOTS.md
  */
+import { lookup } from 'node:dns/promises';
 import { finalizeEvent, getEventHash, getPublicKey, verifyEvent, type Event as NostrEvent } from 'nostr-tools/pure';
 import { decode, npubEncode } from 'nostr-tools/nip19';
 import { buildRumor, openChat, wrapForPeerAndSelf, type ChatEvent, type ChatPayload } from '../../../src/core/chat/engine';
@@ -48,9 +49,50 @@ function strictVerifyEvent(ev: NostrEvent): boolean {
   }
 }
 
+/** Vérifie si une adresse IPv4 ou IPv6 appartient à un espace privé, loopback, link-local, CGNAT ou réservé. */
+export function isPrivateIp(rawIp: string): boolean {
+  const ip = rawIp.toLowerCase().replace(/^\[|\]$/g, '').split('%')[0];
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(ip)) {
+    const parts = ip.split('.').map(Number);
+    if (parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    if (a >= 224) return true;
+    return false;
+  }
+  if (ip.includes(':')) {
+    if (ip === '::' || ip === '::1') return true;
+    if (ip.startsWith('::ffff:')) {
+      const tail = ip.slice(7);
+      if (/^\d+\.\d+\.\d+\.\d+$/.test(tail)) return isPrivateIp(tail);
+      const hex = tail.split(':');
+      if (hex.length === 2) {
+        const hi = parseInt(hex[0], 16);
+        const lo = parseInt(hex[1], 16);
+        if (!Number.isNaN(hi) && !Number.isNaN(lo)) {
+          return isPrivateIp(`${(hi >> 8) & 255}.${hi & 255}.${(lo >> 8) & 255}.${lo & 255}`);
+        }
+      }
+      return true;
+    }
+    const first = parseInt(ip.split(':')[0] || '0', 16);
+    if (!Number.isNaN(first)) {
+      if ((first & 0xfe00) === 0xfc00) return true; // fc00::/7 (ULA)
+      if ((first & 0xffc0) === 0xfe80) return true; // fe80::/10 (link-local)
+      if ((first & 0xff00) === 0xff00) return true; // ff00::/8 (multicast)
+    }
+    return false;
+  }
+  return true;
+}
+
 /**
- * Filtre anti-SSRF pour les relais annoncés par des pairs (kind 10050) :
- * wss:// uniquement, jamais d'IP privée/loopback/link-local/CGNAT ni de nom interne.
+ * Filtre lexical anti-SSRF pour les relais annoncés par des pairs (kind 10050) :
+ * wss:// uniquement, normalisation des points finaux, blocage des domaines internes et IP privées.
  */
 export function isSafeRemoteRelayUrl(raw: string): boolean {
   if (!raw || typeof raw !== 'string' || raw.length > 256) return false;
@@ -62,25 +104,38 @@ export function isSafeRemoteRelayUrl(raw: string): boolean {
     return false;
   }
   if (u.protocol !== 'wss:') return false;
-  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.lan') || host.endsWith('.home')) {
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.lan') || host.endsWith('.home')) {
     return false;
   }
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
-    const [a, b] = host.split('.').map(Number);
-    if (a === 0 || a === 10 || a === 127) return false;
-    if (a === 169 && b === 254) return false;
-    if (a === 172 && b >= 16 && b <= 31) return false;
-    if (a === 192 && b === 168) return false;
-    if (a === 100 && b >= 64 && b <= 127) return false;
-    if (a >= 224) return false;
-  }
-  if (host.includes(':')) {
-    if (host === '::1' || host === '::' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80:') || host.startsWith('::ffff:')) {
-      return false;
-    }
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(':')) {
+    return !isPrivateIp(host);
   }
   return true;
+}
+
+/**
+ * Résolution DNS réelle anti-SSRF (bloque nip.io, localtest.me, DNS rebinding vers LAN/loopback).
+ * Exige que TOUTES les adresses A/AAAA résolues soient strictement publiques.
+ */
+export async function resolveAndVerifyRemoteRelayUrl(raw: string): Promise<boolean> {
+  if (!isSafeRemoteRelayUrl(raw)) return false;
+  let host: string;
+  try {
+    host = new URL(raw).hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+  } catch {
+    return false;
+  }
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(':')) {
+    return !isPrivateIp(host);
+  }
+  try {
+    const addrs = await lookup(host, { all: true, verbatim: true });
+    if (!addrs.length) return false;
+    return addrs.every((a) => !isPrivateIp(a.address));
+  } catch {
+    return false;
+  }
 }
 
 export interface BotOptions {
@@ -164,15 +219,23 @@ class RelayConn {
   private closed = false;
   readonly url: string;
   lastUsed = Date.now();
+  private checkDns: boolean;
   private onEvent: (ev: NostrEvent, url: string) => void;
   private log: (...a: unknown[]) => void;
-  constructor(url: string, onEvent: (ev: NostrEvent, url: string) => void, log: (...a: unknown[]) => void) {
+  constructor(url: string, onEvent: (ev: NostrEvent, url: string) => void, log: (...a: unknown[]) => void, checkDns = false) {
     this.url = url;
     this.onEvent = onEvent;
     this.log = log;
-    this.connect();
+    this.checkDns = checkDns;
+    void this.connect();
   }
-  private connect(): void {
+  private async connect(): Promise<void> {
+    if (this.closed) return;
+    if (this.checkDns && !(await resolveAndVerifyRemoteRelayUrl(this.url))) {
+      this.log(`relais bloqué (SSRF/DNS) : ${this.url}`);
+      this.close();
+      return;
+    }
     if (this.closed) return;
     let ws: WebSocket;
     try {
@@ -527,7 +590,7 @@ export class Bot {
         this.conns = this.conns.filter((x) => x !== victim);
       }
     }
-    c = new RelayConn(url, (ev, u) => this.onWrap(ev, u), this.opts.log);
+    c = new RelayConn(url, (ev, u) => this.onWrap(ev, u), this.opts.log, !defaultSet.has(url));
     this.conns.push(c);
     return c;
   }
@@ -558,7 +621,11 @@ export class Bot {
       });
       for (const c of this.conns.slice(0, this.opts.relays.length)) c.sub(id, [{ kinds: [10050], authors: [peer], limit: 1 }]);
     });
-    const urls = [...new Set([...found, ...this.opts.relays])].filter((url) => this.opts.relays.includes(url) || isSafeRemoteRelayUrl(url)).slice(0, 8);
+    const verifiedFound: string[] = [];
+    for (const u of found) {
+      if (this.opts.relays.includes(u) || (await resolveAndVerifyRemoteRelayUrl(u))) verifiedFound.push(u);
+    }
+    const urls = [...new Set([...verifiedFound, ...this.opts.relays])].slice(0, 8);
     if (this.dmRelays.size > 2000) this.dmRelays.clear();
     this.dmRelays.set(peer, { at: Date.now(), urls });
     return urls;

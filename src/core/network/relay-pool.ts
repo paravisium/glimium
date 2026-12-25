@@ -81,7 +81,8 @@ class RelayHub {
 
   async get(filter: Filter): Promise<NostrEvent | null> {
     try {
-      return await this.pool.get(this.urls, filter, { maxWait: 4000 });
+      const ev = await this.pool.get(this.urls, filter, { maxWait: 4000 });
+      return ev && strictVerifyEvent(ev) ? ev : null;
     } catch {
       return null;
     }
@@ -89,7 +90,8 @@ class RelayHub {
 
   async query(filter: Filter): Promise<NostrEvent[]> {
     try {
-      const out = await this.pool.querySync(this.urls, filter, { maxWait: 5000 });
+      const raw = await this.pool.querySync(this.urls, filter, { maxWait: 5000 });
+      const out = raw.filter(strictVerifyEvent);
       if (out.length) return out;
     } catch {
       /* fallback HTTP */

@@ -234,7 +234,25 @@ async function applyLocalFollows(follows: string[], at: number, id: string): Pro
   setFollowsCache(clean);
 }
 
+function strictVerifyTopLevel(ev: NostrEvent): boolean {
+  if (!ev?.id || !ev.sig) return false;
+  try {
+    return verifyEvent({
+      id: ev.id,
+      pubkey: ev.pubkey,
+      created_at: ev.created_at,
+      kind: ev.kind,
+      tags: ev.tags,
+      content: ev.content,
+      sig: ev.sig,
+    });
+  } catch {
+    return false;
+  }
+}
+
 export async function ingestEvent(event: NostrEvent): Promise<ChatEvent | null> {
+  if (!strictVerifyTopLevel(event)) return null;
   if (mutes.has(event.pubkey) || mutes.has(event.id)) return null;
 
   if (event.kind === 3) {
