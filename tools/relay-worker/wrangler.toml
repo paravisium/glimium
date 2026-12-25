@@ -44,22 +44,3 @@ ALLOWED_PUBKEYS = ""
 RETENTION_DAYS = "30"
 MAX_EVENT_BYTES = "131072"
 MAX_EVENTS_PER_MINUTE = "240"
-
-# ── Relais 2 : wss://relay.qnz.fr ──
-[env.relay2]
-name = "glimium-relay-qnz"
-routes = [{ pattern = "relay.qnz.fr", custom_domain = true }]
-
-[[env.relay2.durable_objects.bindings]]
-name = "RELAY"
-class_name = "Relay"
-
-[env.relay2.vars]
-RELAY_NAME = "Glimium · QNZ"
-RELAY_DESCRIPTION = "Relais Nostr secondaire Glimium (qnz.fr)."
-RELAY_CONTACT = ""
-RELAY_PUBKEY = ""
-ALLOWED_PUBKEYS = ""
-RETENTION_DAYS = "30"
-MAX_EVENT_BYTES = "131072"
-MAX_EVENTS_PER_MINUTE = "240"

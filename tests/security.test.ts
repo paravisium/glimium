@@ -32,6 +32,12 @@ describe('sécurité', () => {
     assert.match(app, /call\.line\.stranger/);
   });
 
+  it('ignore les anciens relais QNZ même dans les listes mises en cache', () => {
+    for (const url of ['wss://relay.qnz.fr', 'wss://QNZ.FR.:8443/', 'wss://a.b.qnz.fr/path'])
+      assert.equal(isAllowedRelayUrl(url), false);
+    assert.ok(isAllowedRelayUrl('wss://autreqnz.fr'));
+  });
+
   it('relais en clair (ws://) : seulement sur le réseau local', () => {
     for (const ok of ['wss://relay.damus.io', 'wss://glimium.paravisium.com/relay', 'ws://192.168.1.20:7777', 'ws://10.0.0.5', 'ws://172.20.3.4:8080', 'ws://localhost:4869', 'ws://127.0.0.1', 'ws://maison.local', 'ws://[fd12:3456::1]:7000', 'ws://[fe80::1]'])
       assert.ok(isAllowedRelayUrl(ok), ok);

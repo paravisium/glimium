@@ -51,9 +51,19 @@ export function isLocalHost(host: string): boolean {
   return h === '::' || h === '::1' || /^f[cd][0-9a-f]{0,2}:/.test(h) || /^fe[89ab][0-9a-f]?:/.test(h);
 }
 
+// Les anciennes listes signées et les réglages en cache peuvent encore citer ce domaine.
+export function isRetiredEndpoint(url: string): boolean {
+  try {
+    return /(^|\.)qnz\.fr$/i.test(new URL(url).hostname.replace(/\.+$/, ''));
+  } catch {
+    return false;
+  }
+}
+
 /** Relais utilisable : wss:// partout, ws:// seulement sur le réseau local. */
 export function isAllowedRelayUrl(url: string): boolean {
   try {
+    if (isRetiredEndpoint(url)) return false;
     const u = new URL(url.trim());
     if (u.protocol === 'wss:') return true;
     return u.protocol === 'ws:' && isLocalHost(u.hostname);

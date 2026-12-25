@@ -1,6 +1,6 @@
 {
   "name": "glimium",
-  "version": "0.2.11",
+  "version": "0.2.12",
   "private": true,
   "description": "Glimium — messagerie et réseau social libres, chiffrés, que personne ne peut couper",
   "type": "module",
@@ -14,6 +14,7 @@
     "apk:install": "npm run apk && adb install -r -t Glimium-debug.apk",
     "apk:install:release": "npm run apk:release && adb install -r Glimium-release.apk",
     "test": "esbuild tests/gp.test.ts tests/isolation.test.ts tests/resilience.test.ts tests/killswitch.test.ts tests/dm-filter.test.ts tests/chat.test.ts tests/groups.test.ts tests/safety.test.ts tests/blossom.test.ts tests/call.test.ts tests/discret.test.ts tests/links.test.ts tests/security.test.ts tests/private-follows.test.ts tests/lock-delay.test.ts --bundle --platform=node --format=esm --tsconfig=tsconfig.app.json --outdir=/tmp/glimium-tests --out-extension:.js=.mjs && node --test /tmp/glimium-tests/*.test.mjs",
+    "tauri": "tauri",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",
     "desktop:install": "bash scripts/install-desktop.sh",

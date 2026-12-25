@@ -1,4 +1,18 @@
 {
+  "0.2.12": {
+    "kind": "security",
+    "title": "Retrait des anciens serveurs qnz.fr",
+    "items": [
+      {
+        "type": "security",
+        "text": "Glimium ignore désormais les relais et les nœuds qnz.fr, même si leurs adresses figurent encore dans le cache ou dans les listes de contacts."
+      },
+      {
+        "type": "fix",
+        "text": "Si le seul nœud Glimium configuré était gp2.qnz.fr, l’application utilise automatiquement gp1.paravisium.com."
+      }
+    ]
+  },
   "0.2.11": {
     "kind": "feat",
     "title": "Glimium Flow — parcourir le fil et retrouver sa place",

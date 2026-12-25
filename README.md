@@ -23,7 +23,7 @@
 
 Most apps force you to choose between **privacy** and **usability**. Glimium combines both in one lightweight, open app:
 
-- **Decentralized by design** — Built on Nostr relays (`wss://relay.paravisium.com`, `wss://relay.qnz.fr`, plus any relay you add). No single company can shut it down or lock your account.
+- **Decentralized by design** — Built on Nostr relays (`wss://relay.paravisium.com`, plus any relay you add). No single company can shut it down or lock your account.
 - **Private by default** — End-to-end encrypted direct messages, groups, files, and calls. Your follow list stays private. No phone number, no email, no tracking.
 - **Alive & human** — Classic MSN-style wizzes and screen effects, live mood/music status, smooth social feed with inline video playback and highlighted replies.
 - **Free for everyone** — Published by **Paravisium**, an independent project funded by donations — **zero ads, zero paywalls**.
@@ -173,7 +173,7 @@ Learn more at **[paravisium.com](https://paravisium.com)** · Source code publis
 
 La plupart des applis imposent de choisir entre **vie privée** et **plaisir d'utilisation**. Glimium réunit les deux dans une seule application libre et légère :
 
-- **Décentralisé par nature** — Basé sur des relais Nostr (`wss://relay.paravisium.com`, `wss://relay.qnz.fr`, plus tous ceux que tu veux ajouter). Personne ne peut couper le réseau ni supprimer ton compte.
+- **Décentralisé par nature** — Basé sur des relais Nostr (`wss://relay.paravisium.com`, plus tous ceux que tu veux ajouter). Personne ne peut couper le réseau ni supprimer ton compte.
 - **Privé par défaut** — Messages privés, groupes, fichiers et appels chiffrés de bout en bout. Tes abonnements restent privés. Aucun numéro de téléphone, aucun e-mail, aucun pistage.
 - **Vivant et chaleureux** — Wizz et effets d'écran façon MSN, statut humeur/musique en direct, fil social fluide avec lecture vidéo intégrée et aperçu de la meilleure réponse.
 - **Gratuit pour tout le monde** — Édité par **Paravisium**, projet indépendant financé par les dons — **zéro pub, zéro paywall**.

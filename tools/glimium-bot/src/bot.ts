@@ -23,7 +23,9 @@ import { swarmNoteTags } from '../../../src/core/swarm';
 export { FX };
 export type { Fx };
 
-export const DEFAULT_RELAYS = ['wss://relay.paravisium.com', 'wss://relay.qnz.fr', 'wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.damus.io'];
+import { isRetiredEndpoint } from '@/lib/local-net';
+
+export const DEFAULT_RELAYS = ['wss://relay.paravisium.com', 'wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.damus.io'];
 
 export interface BotOptions {
   /** Clé secrète du bot (nsec… ou hex). Par défaut : variable d'environnement GLIMIUM_BOT_KEY. */
@@ -250,6 +252,7 @@ export class Bot {
       mediaServers: options.mediaServers ?? DEFAULT_BLOSSOM,
       log: options.log ?? ((...a) => console.log('[bot]', ...a)),
     };
+    this.opts.relays = this.opts.relays.filter((url) => !isRetiredEndpoint(url));
     if (!this.opts.relays.length) this.opts.relays = DEFAULT_RELAYS;
     const allowed = this.opts.allow.map(toHexKey).filter((x): x is string => !!x);
     this.allow = allowed.length ? new Set(allowed) : null;
@@ -458,7 +461,7 @@ export class Bot {
       });
       for (const c of this.conns.slice(0, this.opts.relays.length)) c.sub(id, [{ kinds: [10050], authors: [peer], limit: 1 }]);
     });
-    const urls = [...new Set([...found, ...this.opts.relays])].slice(0, 8);
+    const urls = [...new Set([...found, ...this.opts.relays])].filter((url) => !isRetiredEndpoint(url)).slice(0, 8);
     this.dmRelays.set(peer, { at: Date.now(), urls });
     return urls;
   }

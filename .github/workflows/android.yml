@@ -60,7 +60,7 @@ jobs:
           name: Glimium-Android
           path: Glimium-*.apk
       - name: Joindre à la publication (tag v*)
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') && env.GLIMIUM_KEYSTORE != ''
         uses: softprops/action-gh-release@v2
         with:
           files: Glimium-*.apk

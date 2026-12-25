@@ -9,13 +9,13 @@
  *  - Upload / téléchargement de médias chiffrés XChaCha20-Poly1305 (/media/:sha256)
  */
 
+import { isRetiredEndpoint } from '../../lib/local-net';
 import { verifyKeyBundle, verifyObject, type KeyBundle, type SignedObject } from './identity';
 import { openBlob, sealBlob } from './envelope';
 import type { ClientFrame, ServerFrame } from './wire';
 
 export const DEFAULT_GP_NODES = [
   'wss://gp1.paravisium.com',
-  'wss://gp2.qnz.fr',
 ];
 
 export type NodeStatus = 'connecting' | 'open' | 'closed';
@@ -254,7 +254,9 @@ export class GpClient {
   }
 
   setNodes(urls: string[]): void {
-    const clean = [...new Set(urls.map((u) => u.trim()).filter(Boolean))];
+    const requested = [...new Set(urls.map((u) => u.trim()).filter(Boolean))];
+    const clean = requested.filter((url) => !isRetiredEndpoint(url));
+    if (requested.length && !clean.length) clean.push(...DEFAULT_GP_NODES);
     for (const [u, c] of this.conns) {
       if (!clean.includes(u)) {
         c.close();
@@ -443,6 +445,7 @@ export class GpClient {
   }
 
   async downloadEncryptedMedia(url: string, keyB64: string, nonceB64: string): Promise<Uint8Array> {
+    if (isRetiredEndpoint(url)) throw new Error('Media host retired');
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const ct = new Uint8Array(await res.arrayBuffer());

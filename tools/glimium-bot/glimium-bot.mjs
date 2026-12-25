@@ -3986,6 +3986,13 @@ function isLocalHost(host) {
   }
   return h === "::" || h === "::1" || /^f[cd][0-9a-f]{0,2}:/.test(h) || /^fe[89ab][0-9a-f]?:/.test(h);
 }
+function isRetiredEndpoint(url) {
+  try {
+    return /(^|\.)qnz\.fr$/i.test(new URL(url).hostname.replace(/\.+$/, ""));
+  } catch {
+    return false;
+  }
+}
 var init_local_net = __esm({
   "../../src/lib/local-net.ts"() {
   }
@@ -4192,7 +4199,7 @@ var init_blossom = __esm({
 
 // ../../src/core/chat/protocol.ts
 function isGroupControlAction(v) {
-  return v === "add-member" || v === "remove-member" || v === "set-admin" || v === "unset-admin" || v === "create-topic" || v === "join-request";
+  return v === "add-member" || v === "remove-member" || v === "set-admin" || v === "unset-admin" || v === "create-topic" || v === "set-picture" || v === "join-request";
 }
 function isFx(v) {
   return typeof v === "string" && FX.includes(v);
@@ -4221,6 +4228,18 @@ function classify(r) {
       const parsed = JSON.parse(r.content);
       if (isGroupControlAction(parsed.action) && typeof parsed.gid === "string" && parsed.gid) {
         out.control = parsed;
+      } else {
+        return { ...out, type: "unknown", display: "none" };
+      }
+    } catch {
+      return { ...out, type: "unknown", display: "none" };
+    }
+  }
+  if (out.type === "privacy-pref") {
+    try {
+      const parsed = JSON.parse(r.content);
+      if (typeof parsed.screenshots === "boolean" && typeof parsed.ephemeralDownload === "boolean") {
+        out.privacy = { screenshots: parsed.screenshots, ephemeralDownload: parsed.ephemeralDownload };
       } else {
         return { ...out, type: "unknown", display: "none" };
       }
@@ -4273,7 +4292,9 @@ var init_protocol = __esm({
       /** Relais d'appel prêté par un contact (identifiants TURN temporaires). */
       RELAY_OFFER: 21430,
       /** Message de contrôle de groupe (§5.2 : membres/admins/sujets) — toujours chiffré NIP-17. */
-      GROUP_CONTROL: 21417
+      GROUP_CONTROL: 21417,
+      /** Préférences de confidentialité par conversation (accord mutuel captures/téléchargement éphémère). */
+      PRIVACY_PREF: 21418
     };
     FX = [
       "wizz",
@@ -4352,7 +4373,8 @@ var init_protocol = __esm({
       [KIND.CALL_ICE]: "call-ice",
       [KIND.CALL_END]: "call-end",
       [KIND.RELAY_OFFER]: "relay-offer",
-      [KIND.GROUP_CONTROL]: "group-control"
+      [KIND.GROUP_CONTROL]: "group-control",
+      [KIND.PRIVACY_PREF]: "privacy-pref"
     };
   }
 });
@@ -4429,6 +4451,11 @@ function rumorFields(pTags, payload, glimiumPeer) {
     case "relay-offer":
       kind = KIND.RELAY_OFFER;
       content = JSON.stringify({ urls: payload.urls.slice(0, 4), username: payload.username, credential: payload.credential, until: payload.until });
+      tags = [...p];
+      break;
+    case "privacy-pref":
+      kind = KIND.PRIVACY_PREF;
+      content = JSON.stringify({ screenshots: Boolean(payload.screenshots), ephemeralDownload: Boolean(payload.ephemeralDownload) });
       tags = [...p];
       break;
     case "inline-part":
@@ -4577,7 +4604,8 @@ var init_bot = __esm({
     init_protocol();
     init_blossom();
     init_swarm();
-    DEFAULT_RELAYS = ["wss://relay.paravisium.com", "wss://relay.qnz.fr", "wss://nos.lol", "wss://relay.primal.net", "wss://relay.damus.io"];
+    init_local_net();
+    DEFAULT_RELAYS = ["wss://relay.paravisium.com", "wss://nos.lol", "wss://relay.primal.net", "wss://relay.damus.io"];
     RelayConn = class {
       ws = null;
       subs = /* @__PURE__ */ new Map();
@@ -4703,6 +4731,7 @@ var init_bot = __esm({
           mediaServers: options.mediaServers ?? DEFAULT_BLOSSOM,
           log: options.log ?? ((...a) => console.log("[bot]", ...a))
         };
+        this.opts.relays = this.opts.relays.filter((url) => !isRetiredEndpoint(url));
         if (!this.opts.relays.length) this.opts.relays = DEFAULT_RELAYS;
         const allowed = this.opts.allow.map(toHexKey).filter((x) => !!x);
         this.allow = allowed.length ? new Set(allowed) : null;
@@ -4886,7 +4915,7 @@ ${lines.join("\n")}` : "\xC9cris-moi simplement un message.");
           });
           for (const c of this.conns.slice(0, this.opts.relays.length)) c.sub(id, [{ kinds: [10050], authors: [peer], limit: 1 }]);
         });
-        const urls = [.../* @__PURE__ */ new Set([...found, ...this.opts.relays])].slice(0, 8);
+        const urls = [.../* @__PURE__ */ new Set([...found, ...this.opts.relays])].filter((url) => !isRetiredEndpoint(url)).slice(0, 8);
         this.dmRelays.set(peer, { at: Date.now(), urls });
         return urls;
       }

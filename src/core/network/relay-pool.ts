@@ -181,7 +181,7 @@ class RelayHub {
     let ok = 0;
     try {
       await Promise.all(
-        relays.slice(0, 6).map(async (wss) => {
+        safe(relays).slice(0, 6).map(async (wss) => {
           const url = wss.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:');
           try {
             const res = await fetch(url, {

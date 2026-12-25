@@ -9,13 +9,13 @@ import {
   DROP_TXT_HOSTS,
   LEGACY_PLAIN_URLS,
 } from '@/core/network/drop-config';
+import { isRetiredEndpoint } from '../../lib/local-net';
 import { ensText } from '@/core/network/ens';
 import { getMeta, setMeta } from '@/core/storage/dexie-db';
 
 /** Relais officiels Glimium, toujours en tête de liste (prioritaires). */
 export const PRIORITY_RELAYS = [
   'wss://relay.paravisium.com',
-  'wss://relay.qnz.fr',
 ];
 
 export const FALLBACK_RELAYS = [
@@ -100,14 +100,14 @@ export async function fetchDeadDrops(
     const relays = [...new Set(winners.flatMap((w) => w.drop.relays))];
     await setMeta('drops.signedAt', newest);
     await setMeta('drops.lastRelays', relays);
-    return { relays: [...new Set([...PRIORITY_RELAYS, ...relays, ...FALLBACK_RELAYS])].slice(0, 24), channels: [...new Set(winners.map((w) => w.channel))], signedAt: newest };
+    return { relays: [...new Set([...PRIORITY_RELAYS, ...relays, ...FALLBACK_RELAYS])].filter((url) => !isRetiredEndpoint(url)).slice(0, 24), channels: [...new Set(winners.map((w) => w.channel))], signedAt: newest };
   }
 
   // Rien de signé : on garde la dernière liste signée connue, puis les sources historiques en clair.
   const cached = await getMeta<string[]>('drops.lastRelays', []);
   const legacy = [...plain].map((u) => u.replace(/[.,;]+$/, '')).filter((u) => /^wss:\/\/[a-z0-9.-]+/i.test(u));
   return {
-    relays: [...new Set([...PRIORITY_RELAYS, ...cached, ...FALLBACK_RELAYS, ...legacy])].slice(0, 24),
+    relays: [...new Set([...PRIORITY_RELAYS, ...cached, ...FALLBACK_RELAYS, ...legacy])].filter((url) => !isRetiredEndpoint(url)).slice(0, 24),
     channels: legacy.length ? ['legacy'] : [],
     signedAt: 0,
   };
