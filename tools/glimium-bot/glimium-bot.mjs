@@ -4572,8 +4572,55 @@ var bot_exports = {};
 __export(bot_exports, {
   Bot: () => Bot,
   DEFAULT_RELAYS: () => DEFAULT_RELAYS,
-  FX: () => FX
+  FX: () => FX,
+  isSafeRemoteRelayUrl: () => isSafeRemoteRelayUrl
 });
+function strictVerifyEvent(ev) {
+  if (!ev?.id || !ev.sig) return false;
+  try {
+    return verifyEvent({
+      id: ev.id,
+      pubkey: ev.pubkey,
+      created_at: ev.created_at,
+      kind: ev.kind,
+      tags: ev.tags,
+      content: ev.content,
+      sig: ev.sig
+    });
+  } catch {
+    return false;
+  }
+}
+function isSafeRemoteRelayUrl(raw) {
+  if (!raw || typeof raw !== "string" || raw.length > 256) return false;
+  if (isRetiredEndpoint(raw)) return false;
+  let u;
+  try {
+    u = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== "wss:") return false;
+  const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".lan") || host.endsWith(".home")) {
+    return false;
+  }
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+    const [a, b] = host.split(".").map(Number);
+    if (a === 0 || a === 10 || a === 127) return false;
+    if (a === 169 && b === 254) return false;
+    if (a === 172 && b >= 16 && b <= 31) return false;
+    if (a === 192 && b === 168) return false;
+    if (a === 100 && b >= 64 && b <= 127) return false;
+    if (a >= 224) return false;
+  }
+  if (host.includes(":")) {
+    if (host === "::1" || host === "::" || host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80:") || host.startsWith("::ffff:")) {
+      return false;
+    }
+  }
+  return true;
+}
 function parseKey(raw) {
   const v = (raw ?? "").trim();
   if (!v) throw new Error("Cl\xE9 du bot absente : lance \xAB node glimium-bot.mjs init \xBB ou d\xE9finis GLIMIUM_BOT_KEY.");
@@ -4594,7 +4641,7 @@ function toHexKey(k) {
     return null;
   }
 }
-var DEFAULT_RELAYS, RelayConn, Bot;
+var DEFAULT_RELAYS, MAX_DYNAMIC_CONNS, DYNAMIC_CONN_IDLE_MS, RelayConn, Bot;
 var init_bot = __esm({
   "src/bot.ts"() {
     "use strict";
@@ -4606,6 +4653,8 @@ var init_bot = __esm({
     init_swarm();
     init_local_net();
     DEFAULT_RELAYS = ["wss://relay.paravisium.com", "wss://nos.lol", "wss://relay.primal.net", "wss://relay.damus.io"];
+    MAX_DYNAMIC_CONNS = 12;
+    DYNAMIC_CONN_IDLE_MS = 5 * 6e4;
     RelayConn = class {
       ws = null;
       subs = /* @__PURE__ */ new Map();
@@ -4613,6 +4662,7 @@ var init_bot = __esm({
       backoff = 2e3;
       closed = false;
       url;
+      lastUsed = Date.now();
       onEvent;
       log;
       constructor(url, onEvent, log) {
@@ -4642,8 +4692,13 @@ var init_bot = __esm({
           } catch {
             return;
           }
-          if (msg[0] === "EVENT" && msg[2] && typeof msg[2] === "object") this.onEvent(msg[2], this.url);
-          else if (msg[0] === "OK") {
+          if (msg[0] === "EVENT" && msg[2] && typeof msg[2] === "object") {
+            const sid = String(msg[1] ?? "");
+            if (!this.subs.has(sid)) return;
+            const ev = msg[2];
+            if (!strictVerifyEvent(ev)) return;
+            this.onEvent(ev, this.url);
+          } else if (msg[0] === "OK") {
             const cb = this.pending.get(String(msg[1]));
             if (cb) {
               this.pending.delete(String(msg[1]));
@@ -4891,37 +4946,62 @@ ${lines.join("\n")}` : "\xC9cris-moi simplement un message.");
       }
       connFor(url) {
         let c = this.conns.find((x) => x.url === url);
-        if (!c) {
-          c = new RelayConn(url, (ev, u) => this.onWrap(ev, u), this.opts.log);
-          this.conns.push(c);
+        if (c) {
+          c.lastUsed = Date.now();
+          return c;
         }
+        const defaultSet = new Set(this.opts.relays);
+        const now2 = Date.now();
+        const dynamic = this.conns.filter((x) => !defaultSet.has(x.url));
+        for (const d of dynamic) {
+          if (now2 - d.lastUsed > DYNAMIC_CONN_IDLE_MS) {
+            d.close();
+            this.conns = this.conns.filter((x) => x !== d);
+          }
+        }
+        const stillDynamic = this.conns.filter((x) => !defaultSet.has(x.url));
+        if (!defaultSet.has(url) && stillDynamic.length >= MAX_DYNAMIC_CONNS) {
+          stillDynamic.sort((a, b) => a.lastUsed - b.lastUsed);
+          const victim = stillDynamic[0];
+          if (victim) {
+            victim.close();
+            this.conns = this.conns.filter((x) => x !== victim);
+          }
+        }
+        c = new RelayConn(url, (ev, u) => this.onWrap(ev, u), this.opts.log);
+        this.conns.push(c);
         return c;
       }
       /** Relais de messagerie du destinataire (kind 10050), sinon ceux du bot. */
       async relaysOf(peer) {
         const hit = this.dmRelays.get(peer);
         if (hit && Date.now() - hit.at < 36e5) return hit.urls;
+        const nowSec = Math.floor(Date.now() / 1e3);
         const found = await new Promise((resolve) => {
           let best = null;
           const id = `rl-${peer.slice(0, 8)}-${Math.random().toString(36).slice(2, 6)}`;
           const timer = setTimeout(() => {
             for (const c of this.conns) c.unsub(id);
             this.relayWaiters.delete(id);
-            resolve(best ? best.tags.filter((t) => t[0] === "relay" && /^wss?:\/\//.test(t[1] ?? "")).map((t) => t[1]).slice(0, 5) : []);
+            resolve(
+              best ? best.tags.filter((t) => t[0] === "relay" && isSafeRemoteRelayUrl(t[1] ?? "")).map((t) => t[1]).slice(0, 4) : []
+            );
           }, 1500);
           timer.unref?.();
           this.relayWaiters.set(id, (ev) => {
-            if (ev.pubkey === peer && (!best || ev.created_at > best.created_at)) best = ev;
+            if (ev.pubkey === peer && ev.created_at <= nowSec + 300 && (!best || ev.created_at > best.created_at)) best = ev;
           });
           for (const c of this.conns.slice(0, this.opts.relays.length)) c.sub(id, [{ kinds: [10050], authors: [peer], limit: 1 }]);
         });
-        const urls = [.../* @__PURE__ */ new Set([...found, ...this.opts.relays])].filter((url) => !isRetiredEndpoint(url)).slice(0, 8);
+        const urls = [.../* @__PURE__ */ new Set([...found, ...this.opts.relays])].filter((url) => this.opts.relays.includes(url) || isSafeRemoteRelayUrl(url)).slice(0, 8);
+        if (this.dmRelays.size > 2e3) this.dmRelays.clear();
         this.dmRelays.set(peer, { at: Date.now(), urls });
         return urls;
       }
       relayWaiters = /* @__PURE__ */ new Map();
-      onWrap(ev, _url) {
+      onWrap(ev, url) {
         if (ev.kind === 10050) {
+          if (!this.opts.relays.includes(url)) return;
           for (const fn of this.relayWaiters.values()) fn(ev);
           return;
         }
@@ -5113,7 +5193,8 @@ export {
   Bot,
   DEFAULT_RELAYS,
   FX,
-  generateKeyPair
+  generateKeyPair,
+  isSafeRemoteRelayUrl
 };
 /*! Bundled license information:
 

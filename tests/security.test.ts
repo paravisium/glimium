@@ -301,5 +301,13 @@ describe('sécurité', () => {
     assert.match(swarm, /MAX_WINDOW_SEED_BYTES/);
     const answerOfferBody = swarm.slice(swarm.indexOf('async function answerOffer'), swarm.indexOf('export function startSeeder'));
     assert.doesNotMatch(answerOfferBody, /recordSeeder\(/);
+
+    // Bot : vérif Schnorr + sub-id + anti-SSRF wss:// + kind 10050 depuis relais configurés uniquement + éviction bornée
+    const bot = readFileSync('tools/glimium-bot/src/bot.ts', 'utf8');
+    assert.match(bot, /if \(!this\.subs\.has\(sid\)\) return;/);
+    assert.match(bot, /if \(!strictVerifyEvent\(ev\)\) return;/);
+    assert.match(bot, /if \(!this\.opts\.relays\.includes\(url\)\) return;/);
+    assert.match(bot, /MAX_DYNAMIC_CONNS/);
+    assert.match(bot, /isSafeRemoteRelayUrl/);
   });
 });
