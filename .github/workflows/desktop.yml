@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       apple_tag:
-        description: "Version Apple à reconstruire sur macOS 26 (ex. v0.2.12). Laisser vide pour la compilation habituelle."
+        description: "Version Apple à reconstruire sur Mac Intel (ex. v0.2.12). Laisser vide pour la compilation habituelle."
         type: string
         required: false
   push:
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.apple_tag && '["macos-26"]' || '["ubuntu-22.04","windows-latest","macos-15"]') }}
+        os: ${{ fromJSON(inputs.apple_tag && '["macos-15-intel"]' || '["ubuntu-22.04","windows-latest","macos-15"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     steps:

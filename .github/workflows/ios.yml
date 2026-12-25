@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       apple_tag:
-        description: "Version Apple à reconstruire sur macOS 26 (ex. v0.2.12). Laisser vide pour la compilation habituelle."
+        description: "Version Apple à reconstruire sur Mac Intel (ex. v0.2.12). Laisser vide pour la compilation habituelle."
         type: string
         required: false
   push:
@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   ipa:
-    runs-on: ${{ inputs.apple_tag && 'macos-26' || 'macos-15' }}
+    runs-on: ${{ inputs.apple_tag && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
