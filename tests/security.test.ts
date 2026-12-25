@@ -269,7 +269,37 @@ describe('sécurité', () => {
       mineAt: 1,
       peers: { [peer]: { screenshots: true, ephemeralDownload: false, at: 1 } },
     };
+    assert.equal(both.mine.screenshots && true, true);
     assert.equal(effectivePrivacy(both, [peer]).screenshots, true);
     assert.equal(effectivePrivacy(both, [peer]).ephemeralDownload, false);
+  });
+
+  it('audit #6569/#6570/#6571/#6572 : verifyEvent WS, ACL voice-mesh, swarm sans XOR/nsec, anti-amplification seeder', () => {
+    // #6569 : le chemin WebSocket de relay-pool vérifie la signature Schnorr avant de livrer un événement
+    const pool = readFileSync('src/core/network/relay-pool.ts', 'utf8');
+    assert.match(pool, /onevent\s*=\s*\(event:\s*NostrEvent\)\s*=>[\s\S]*?strictVerifyEvent\(event\)/);
+
+    // #6570 : voice-mesh vérifie la signature, filtre par #room opaque (hashé) et impose une ACL (isFollowed / allowedRoomPeers)
+    const voice = readFileSync('src/core/network/voice-mesh.ts', 'utf8');
+    assert.match(voice, /if \(!verifyEvent\(ev\)\) return;/);
+    assert.match(voice, /if \(!isAllowedVoicePeer\(ev\.pubkey\)\) return;/);
+    assert.match(voice, /'#room':\s*\[currentRoomTag\]/);
+
+    // #6571 : media-swarm ne fait plus de faux chiffrement XOR(SHA256(hash)), signe les chunks par clé jetable, sans tags p
+    const cm = readFileSync('src/core/media-swarm/chunk-manager.ts', 'utf8');
+    assert.doesNotMatch(cm, /xorWithKey/);
+    const wsChunk = readFileSync('src/core/media-swarm/ws-chunk-relay.ts', 'utf8');
+    assert.doesNotMatch(wsChunk, /getSecretKey/);
+    assert.match(wsChunk, /generateSecretKey\(\)/);
+    assert.match(wsChunk, /if \(!verifyEvent\(event\)\) return;/);
+    assert.doesNotMatch(wsChunk, /\['p',/);
+
+    // #6572 : answerOffer borne la taille, applique cooldown par hash/pair + quota global et n'empoisonne pas recordSeeder
+    const swarm = readFileSync('src/core/media-swarm/webrtc-swarm.ts', 'utf8');
+    assert.match(swarm, /MAX_OFFER_REPLY_BYTES/);
+    assert.match(swarm, /HASH_COOLDOWN_MS/);
+    assert.match(swarm, /MAX_WINDOW_SEED_BYTES/);
+    const answerOfferBody = swarm.slice(swarm.indexOf('async function answerOffer'), swarm.indexOf('export function startSeeder'));
+    assert.doesNotMatch(answerOfferBody, /recordSeeder\(/);
   });
 });

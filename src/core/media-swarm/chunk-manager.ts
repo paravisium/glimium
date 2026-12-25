@@ -1,3 +1,12 @@
+/**
+ * Découpage et assemblage adressé par contenu (SHA-256) pour les prévisualisations publiques du fil.
+ *
+ * Note sécurité (audit #6571) :
+ *  - Ce module ne sert qu'aux médias PUBLICS du fil (jamais aux MP privés, qui utilisent AES-256-GCM
+ *    dans `src/core/chat/blossom.ts`).
+ *  - L'ancien XOR à clé répétée dérivée du hash public a été supprimé : il n'offrait aucune
+ *    confidentialité. L'intégrité est vérifiée strictement par SHA-256 au réassemblage.
+ */
 import { db } from '@/core/storage/dexie-db';
 import { bytesToHex } from '@/lib/bytes';
 
@@ -8,12 +17,6 @@ export const MAX_FILE_BYTES = 15 * 1024 * 1024;
 export async function sha256Hex(buf: ArrayBuffer): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', buf);
   return bytesToHex(new Uint8Array(digest));
-}
-
-export function xorWithKey(data: Uint8Array, key: Uint8Array): Uint8Array {
-  const out = new Uint8Array(data.length);
-  for (let i = 0; i < data.length; i++) out[i] = data[i] ^ key[i % key.length];
-  return out;
 }
 
 export interface ChunkedFile {
@@ -29,24 +32,19 @@ export interface MediaManifest {
   created_at: number;
 }
 
-async function fileKey(hash: string): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(hash)));
-}
-
 export async function writeManifest(hash: string, total: number, byteSize: number): Promise<void> {
   if (total < 1 || total > MAX_CHUNKS) return;
   await db.media_manifests.put({ hash, total, byteSize, created_at: Date.now() });
 }
 
-export async function splitAndEncrypt(blob: Blob): Promise<ChunkedFile> {
+/** Découpe un média public en fragments vérifiés par SHA-256 (adressage par contenu). */
+export async function splitPublicBlob(blob: Blob): Promise<ChunkedFile> {
   const raw = new Uint8Array(await blob.arrayBuffer());
   if (raw.byteLength > MAX_FILE_BYTES) throw new Error('fichier trop lourd');
   const hash = await sha256Hex(raw.buffer as ArrayBuffer);
-  const key = await fileKey(hash);
   const chunks: Uint8Array[] = [];
   for (let i = 0; i < raw.length; i += CHUNK_SIZE) {
-    const slice = raw.slice(i, i + CHUNK_SIZE);
-    chunks.push(xorWithKey(slice, key));
+    chunks.push(raw.slice(i, i + CHUNK_SIZE));
   }
   if (chunks.length > MAX_CHUNKS) throw new Error('trop de fragments');
   return { hash, chunks, byteSize: raw.length };
@@ -90,8 +88,7 @@ async function assemble(hash: string): Promise<Uint8Array | null> {
   for (let i = 0; i < expected; i++) {
     if (!rows[i] || rows[i].index !== i) return null;
   }
-  const key = await fileKey(hash);
-  const parts = rows.map((r) => xorWithKey(new Uint8Array(r.bytes), key));
+  const parts = rows.map((r) => new Uint8Array(r.bytes));
   const total = parts.reduce((n, p) => n + p.length, 0);
   if (manifest?.byteSize && manifest.byteSize !== total) return null;
   const out = new Uint8Array(total);

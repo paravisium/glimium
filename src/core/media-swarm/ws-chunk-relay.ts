@@ -1,5 +1,4 @@
-import { finalizeEvent, type Event as NostrEvent } from 'nostr-tools';
-import { getSecretKey } from '@/core/crypto/vault';
+import { finalizeEvent, generateSecretKey, verifyEvent, type Event as NostrEvent } from 'nostr-tools/pure';
 import { relayHub } from '@/core/network/relay-pool';
 import { CHUNK_SIZE, MAX_CHUNKS, storeChunkAt } from '@/core/media-swarm/chunk-manager';
 import { getPowerBudget } from '@/core/media-swarm/battery-governor';
@@ -22,17 +21,21 @@ function bytesToB64(bytes: Uint8Array): string {
   return btoa(s);
 }
 
+/**
+ * Publie des fragments de média public sur les relais.
+ * Audit #6571 : signé par une clé jetable aléatoire (jamais la nsec principale) et sans tags `p`
+ * pour ne jamais corréler expéditeur ↔ destinataires ↔ hash de média sur les relais tiers.
+ */
 export async function pushChunksOverRelay(
   hash: string,
   chunks: Uint8Array[],
   byteSize = 0,
-  dests: string[] = [],
 ): Promise<void> {
   if (!getPowerBudget().seeding) return;
-  const sk = getSecretKey();
+  const ephemeralSk = generateSecretKey();
   const now = Math.floor(Date.now() / 1000);
   const total = Math.min(chunks.length, MAX_CHUNKS);
-  const destTags = dests.slice(0, 3).map((p) => ['p', p] as [string, string]);
+  const computedSize = byteSize || chunks.reduce((n, c) => n + c.byteLength, 0);
   for (let i = 0; i < total; i++) {
     const ev = finalizeEvent(
       {
@@ -42,13 +45,12 @@ export async function pushChunksOverRelay(
           ['x', hash],
           ['i', String(i)],
           ['n', String(total)],
-          ['size', String(byteSize || chunks.reduce((n, c) => n + c.byteLength, 0))],
+          ['size', String(computedSize)],
           ['expiration', String(now + 120)],
-          ...destTags,
         ],
         content: bytesToB64(chunks[i]),
       },
-      sk,
+      ephemeralSk,
     );
     await relayHub.publish(ev);
   }
@@ -56,6 +58,7 @@ export async function pushChunksOverRelay(
 
 export async function ingestChunkEvent(event: NostrEvent): Promise<void> {
   if (event.kind !== KIND_CHUNK) return;
+  if (!verifyEvent(event)) return;
   const hashEarly = event.tags.find((t) => t[0] === 'x')?.[1];
   if (hashEarly && (await isMuted(hashEarly))) return;
   if (event.content.length > MAX_B64) return;

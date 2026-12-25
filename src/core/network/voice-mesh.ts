@@ -1,7 +1,10 @@
 import type { Event as NostrEvent, EventTemplate } from 'nostr-tools';
 import { ghostOn } from '@/lib/ghost';
-import { finalizeEvent } from 'nostr-tools/pure';
+import { finalizeEvent, verifyEvent } from 'nostr-tools/pure';
+import { sha256 } from '@noble/hashes/sha2';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils';
 import { getSecretKey, peekLocalPubkey } from '@/core/crypto/vault';
+import { isFollowed } from '@/lib/follows-cache';
 import { relayHub } from '@/core/network/relay-pool';
 import { KIND_SIGNAL, protectIce } from '@/core/media-swarm/webrtc-swarm';
 import { sleep } from '@/lib/time';
@@ -18,7 +21,21 @@ export interface VoiceRoomState {
 
 let localStream: MediaStream | null = null;
 let currentRoom: string | null = null;
+let currentRoomTag: string | null = null;
+let allowedRoomPeers: Set<string> | null = null;
 let mutedState = false;
+
+/** Dérive un identifiant de salon opaque (ne révèle pas le nom du salon en clair sur les relais). */
+export function deriveVoiceRoomTag(room: string): string {
+  return bytesToHex(sha256(utf8ToBytes(`glimium-voice-v1:${room}`)));
+}
+
+/** Contrôle d'accès strict : seuls les membres autorisés (ou contacts suivis) peuvent rejoindre un appel vocal. */
+function isAllowedVoicePeer(pubkey: string): boolean {
+  const pk = pubkey.toLowerCase();
+  if (allowedRoomPeers) return allowedRoomPeers.has(pk);
+  return isFollowed(pk);
+}
 let unsubSignal: (() => void) | null = null;
 const peerMap = new Map<string, RTCPeerConnection>();
 const audioElements = new Map<string, HTMLAudioElement>();
@@ -109,11 +126,14 @@ function attachRemoteTrack(peerPubkey: string, pc: RTCPeerConnection) {
 }
 
 async function handleVoiceSignal(ev: NostrEvent): Promise<void> {
+  if (!verifyEvent(ev)) return;
   const self = peekLocalPubkey();
-  if (!self || ev.pubkey === self || !currentRoom) return;
+  if (!self || ev.pubkey === self || !currentRoom || !currentRoomTag) return;
+  // Contrôle d'accès strict (audit #6570) : un inconnu ne peut jamais rejoindre le salon ni recevoir le micro.
+  if (!isAllowedVoicePeer(ev.pubkey)) return;
   const room = ev.tags.find((t) => t[0] === 'room')?.[1];
   const subKind = ev.tags.find((t) => t[0] === 'voice')?.[1];
-  if (room !== currentRoom || !subKind) return;
+  if (room !== currentRoomTag || !subKind) return;
 
   if (subKind === 'join' && localStream && !peerMap.has(ev.pubkey) && peerMap.size < 4) {
     if (ghostOn()) return; // mode fantôme : pas de connexion directe (révélerait l’IP)
@@ -128,7 +148,7 @@ async function handleVoiceSignal(ev: NostrEvent): Promise<void> {
     emit();
     await publishVoiceSignal(
       [
-        ['room', currentRoom],
+        ['room', currentRoomTag],
         ['voice', 'offer'],
         ['p', ev.pubkey],
       ],
@@ -160,7 +180,7 @@ async function handleVoiceSignal(ev: NostrEvent): Promise<void> {
     emit();
     await publishVoiceSignal(
       [
-        ['room', currentRoom],
+        ['room', currentRoomTag],
         ['voice', 'answer'],
         ['p', ev.pubkey],
       ],
@@ -186,7 +206,7 @@ async function handleVoiceSignal(ev: NostrEvent): Promise<void> {
   }
 }
 
-export async function joinVoiceRoom(room: string): Promise<void> {
+export async function joinVoiceRoom(room: string, allowedPeers?: string[]): Promise<void> {
   if (currentRoom === room) return;
   leaveVoiceRoom();
   try {
@@ -205,11 +225,13 @@ export async function joinVoiceRoom(room: string): Promise<void> {
     return;
   }
   currentRoom = room;
+  currentRoomTag = deriveVoiceRoomTag(room);
+  allowedRoomPeers = allowedPeers?.length ? new Set(allowedPeers.map((p) => p.toLowerCase())) : null;
   mutedState = false;
   emit();
 
   unsubSignal = relayHub.subscribe(
-    [{ kinds: [KIND_SIGNAL], since: Math.floor(Date.now() / 1000) - 30, limit: 40 }],
+    [{ kinds: [KIND_SIGNAL], '#room': [currentRoomTag], since: Math.floor(Date.now() / 1000) - 30, limit: 40 }],
     (ev) => {
       void handleVoiceSignal(ev);
     },
@@ -217,7 +239,7 @@ export async function joinVoiceRoom(room: string): Promise<void> {
 
   await publishVoiceSignal(
     [
-      ['room', room],
+      ['room', currentRoomTag],
       ['voice', 'join'],
     ],
     { codec: 'opus/16k' },
@@ -238,6 +260,8 @@ export function leaveVoiceRoom(): void {
   unsubSignal = null;
   for (const pc of peerMap.values()) pc.close();
   peerMap.clear();
+  currentRoomTag = null;
+  allowedRoomPeers = null;
   for (const a of audioElements.values()) {
     a.pause();
     a.srcObject = null;

@@ -9,10 +9,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 
 import androidx.core.app.NotificationCompat;
 
@@ -55,6 +60,8 @@ public class InboxService extends Service {
     static final long SOUND_GAP_MS = 20_000;
     /** Au plus une sonnerie pleine / 5 min (anti-harcèlement). */
     static final long RING_GAP_MS = 5 * 60_000;
+    /** Fenêtre de floutage NIP-59 (48 h) : un Gift Wrap neuf peut porter un created_at jusqu'à 48 h dans le passé. */
+    static final long NIP59_FUZZ_WINDOW_SEC = 48 * 3600L;
 
     /** Vrai quand l'interface est à l'écran : c'est elle qui affiche les messages, pas nous. */
     static volatile boolean appVisible = false;
@@ -82,6 +89,13 @@ public class InboxService extends Service {
     private long lastSound = 0;
     private int generation = 0;
     private boolean listening = false;
+    /** Vrai si on disposait déjà d'un historique `seen` (évite les notifs fantômes au 1er démarrage). */
+    private boolean hadPriorSeen = false;
+    private ConnectivityManager connectivityManager = null;
+    private ConnectivityManager.NetworkCallback networkCallback = null;
+    private final Runnable reconnectOnNetwork = () -> {
+        if (listening && !relays.isEmpty()) connectAll();
+    };
 
     static void start(Context ctx) {
         Intent i = new Intent(ctx, InboxService.class);
@@ -144,7 +158,7 @@ public class InboxService extends Service {
             for (String id : ids) {
                 if (id == null || id.length() < 16) continue;
                 seen.add(id);
-                if (seen.size() > 800) seen.remove(seen.iterator().next());
+                if (seen.size() > 2000) seen.remove(seen.iterator().next());
             }
         }
         if (createdAt > cursor) cursor = createdAt;
@@ -166,7 +180,7 @@ public class InboxService extends Service {
         int n = 0;
         synchronized (InboxService.class) {
             for (String id : seen) {
-                if (n++ > 400) break;
+                if (n++ > 1500) break;
                 sb.append(id).append('\n');
             }
         }
@@ -194,6 +208,50 @@ public class InboxService extends Service {
             b.proxy(new java.net.Proxy(java.net.Proxy.Type.HTTP, java.net.InetSocketAddress.createUnresolved("127.0.0.1", GhostPlugin.httpPort(this))));
         }
         http = b.build();
+        registerNetworkCallback();
+    }
+
+    private void registerNetworkCallback() {
+        try {
+            connectivityManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (connectivityManager == null) return;
+            NetworkRequest req = new NetworkRequest.Builder()
+                    .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    .build();
+            networkCallback = new ConnectivityManager.NetworkCallback() {
+                @Override
+                public void onAvailable(Network network) {
+                    // Retour réseau ou bascule Wi-Fi <-> 4G/5G : reconnecter vite sans attendre le backoff.
+                    main.removeCallbacks(reconnectOnNetwork);
+                    main.postDelayed(reconnectOnNetwork, 800);
+                }
+            };
+            connectivityManager.registerNetworkCallback(req, networkCallback);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void unregisterNetworkCallback() {
+        main.removeCallbacks(reconnectOnNetwork);
+        if (connectivityManager != null && networkCallback != null) {
+            try {
+                connectivityManager.unregisterNetworkCallback(networkCallback);
+            } catch (Exception ignored) {
+            }
+        }
+        networkCallback = null;
+    }
+
+    private void acquireBriefWakeLock() {
+        try {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null) {
+                PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "glimium:inbox_notify");
+                wl.setReferenceCounted(false);
+                wl.acquire(4_000);
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     @Override
@@ -299,6 +357,7 @@ public class InboxService extends Service {
             }
             long now = System.currentTimeMillis() / 1000;
             long stored = p.getLong("cursor", 0);
+            hadPriorSeen = !seen.isEmpty() || stored > 0;
             if (stored > cursor) cursor = stored;
             // Premier démarrage : pas de rattrapage historique → pas de notifs fantômes.
             if (cursor <= 0) {
@@ -321,6 +380,7 @@ public class InboxService extends Service {
     public void onDestroy() {
         generation++;
         listening = false;
+        unregisterNetworkCallback();
         closeAll();
         persistSeen(true);
         if (instance == this) instance = null;
@@ -375,17 +435,20 @@ public class InboxService extends Service {
         Request req = new Request.Builder().url(url).build();
         final WebSocket[] self = new WebSocket[1];
         self[0] = http.newWebSocket(req, new WebSocketListener() {
+            private boolean eose = false;
+
             @Override
             public void onOpen(WebSocket socket, Response response) {
                 try {
                     JSONObject filter = new JSONObject();
                     filter.put("kinds", new JSONArray().put(1059));
                     filter.put("#p", new JSONArray().put(pubkey));
-                    // since = curseur persisté : pas de rejeu des enveloppes déjà vues après kill.
-                    // Chevauchement 30 s pour ne pas rater un message pendant une reconnexion.
-                    long since = Math.max(0, cursor - 30);
+                    // NIP-59 floute created_at jusqu'à 48 h dans le passé : une fenêtre de 30 s
+                    // laissait passer à la trappe les messages arrivés pendant une coupure réseau.
+                    // La déduplication réelle repose sur le Set `seen` persisté (jusqu'à 1500 IDs).
+                    long since = Math.max(0, cursor - NIP59_FUZZ_WINDOW_SEC);
                     filter.put("since", since);
-                    filter.put("limit", 40);
+                    filter.put("limit", 80);
                     socket.send(new JSONArray().put("REQ").put("glimium-inbox").put(filter).toString());
                 } catch (Exception ignored) {
                 }
@@ -396,10 +459,18 @@ public class InboxService extends Service {
                 try {
                     JSONArray msg = new JSONArray(text);
                     String type = msg.optString(0);
+                    if ("EOSE".equals(type)) {
+                        eose = true;
+                        hadPriorSeen = true;
+                        return;
+                    }
                     if (!"EVENT".equals(type)) return;
                     JSONObject ev = msg.getJSONObject(2);
                     if (ev.optInt("kind") != 1059) return;
-                    onWrap(ev);
+                    // Au tout premier démarrage (aucun historique `seen`), on enregistre silencieusement
+                    // les enveloppes antérieures à EOSE pour éviter toute avalanche de notifs fantômes.
+                    boolean silentSeed = !eose && !hadPriorSeen;
+                    onWrap(ev, silentSeed);
                 } catch (Exception ignored) {
                 }
             }
@@ -432,17 +503,18 @@ public class InboxService extends Service {
         }
     }
 
-    private void onWrap(JSONObject ev) throws Exception {
+    private void onWrap(JSONObject ev, boolean silentSeed) throws Exception {
         String id = ev.optString("id");
         if (id.isEmpty()) return;
         long created = ev.optLong("created_at");
         synchronized (InboxService.class) {
             if (seen.contains(id)) return;
             seen.add(id);
-            if (seen.size() > 800) seen.remove(seen.iterator().next());
+            if (seen.size() > 2000) seen.remove(seen.iterator().next());
             if (created > 0) bumpCursor(created);
         }
         persistSeen(false);
+        if (silentSeed) return;
 
         boolean forMe = false;
         boolean silent = false;
@@ -476,6 +548,7 @@ public class InboxService extends Service {
             }
             return;
         }
+        acquireBriefWakeLock();
         main.post(this::notifyMessage);
     }
 

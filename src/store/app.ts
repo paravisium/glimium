@@ -62,7 +62,7 @@ import {
 } from '@/core/network/lan-mesh';
 import { startBatteryGovernor, getPowerBudget, type PowerBudget } from '@/core/media-swarm/battery-governor';
 import { encodeGhost, encodeVideoLayers } from '@/core/media-swarm/ghost-codec';
-import { cacheUsage, sha256Hex, splitAndEncrypt, storeChunks } from '@/core/media-swarm/chunk-manager';
+import { cacheUsage, sha256Hex, splitPublicBlob, storeChunks } from '@/core/media-swarm/chunk-manager';
 import { activePeerCount, closeSwarm, registerGossipHandler, seedBlob, startSeeder } from '@/core/media-swarm/webrtc-swarm';
 import { ghostOn } from '@/lib/ghost';
 import {
@@ -1496,7 +1496,7 @@ export const useApp = create<AppStatePrivate>((set, get) => ({
       const video = file.type.startsWith('video/');
       if (video) {
         const layers = await encodeVideoLayers(file);
-        const packed = await splitAndEncrypt(layers.preview);
+        const packed = await splitPublicBlob(layers.preview);
         await storeChunks(packed.hash, packed.chunks, true);
         await seedBlob(packed.hash, layers.preview, true, true);
         const hdHash = await sha256Hex(await layers.hd.arrayBuffer());
@@ -1515,7 +1515,7 @@ export const useApp = create<AppStatePrivate>((set, get) => ({
       } else {
         const ghost = await encodeGhost(file);
         const poc = origin === 'camera' ? await certifyCapture(file) : null;
-        const packed = await splitAndEncrypt(ghost.preview);
+        const packed = await splitPublicBlob(ghost.preview);
         await storeChunks(packed.hash, packed.chunks, true);
         await seedBlob(packed.hash, ghost.preview, true, true);
         const hdHash = await sha256Hex(await ghost.hd.arrayBuffer());
@@ -1546,7 +1546,7 @@ export const useApp = create<AppStatePrivate>((set, get) => ({
   publishVoice: async (file, durationSec, caption = '', extraTags = []) => {
     set({ publishing: true });
     try {
-      const packed = await splitAndEncrypt(file);
+      const packed = await splitPublicBlob(file);
       await storeChunks(packed.hash, packed.chunks, true);
       await seedBlob(packed.hash, file, true, true);
       const mime = file.type || 'audio/webm';

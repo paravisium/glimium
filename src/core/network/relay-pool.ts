@@ -212,7 +212,8 @@ class RelayHub {
     const localSeen = new Set<string>();
     const onevent = (event: NostrEvent) => {
       this.lastEventAt = Date.now();
-      if (localSeen.has(event.id)) return;
+      if (!event?.id || !event.sig || localSeen.has(event.id)) return;
+      if (!strictVerifyEvent(event)) return;
       localSeen.add(event.id);
       if (localSeen.size > 40_000) localSeen.clear();
       onEvent(event, '');
@@ -270,6 +271,24 @@ class RelayHub {
   }
 }
 
+/** Vérification Schnorr stricte (strip le cache interne `[verifiedSymbol]` de nostr-tools). */
+function strictVerifyEvent(ev: NostrEvent): boolean {
+  if (!ev?.id || !ev.sig) return false;
+  try {
+    return verifyEvent({
+      id: ev.id,
+      pubkey: ev.pubkey,
+      created_at: ev.created_at,
+      kind: ev.kind,
+      tags: ev.tags,
+      content: ev.content,
+      sig: ev.sig,
+    });
+  } catch {
+    return false;
+  }
+}
+
 function extractHttpEvent(msg: unknown): NostrEvent | null {
   if (!msg || typeof msg !== 'object') return null;
   let ev: NostrEvent | null = null;
@@ -280,12 +299,8 @@ function extractHttpEvent(msg: unknown): NostrEvent | null {
     if (rec.id && typeof rec.kind === 'number' && rec.pubkey) ev = msg as NostrEvent;
   }
   // Sans verifyEvent, un relais HTTP peut forger profils / follows / migrations.
-  if (!ev?.id || !ev.sig) return null;
-  try {
-    return verifyEvent(ev) ? ev : null;
-  } catch {
-    return null;
-  }
+  if (!ev) return null;
+  return strictVerifyEvent(ev) ? ev : null;
 }
 
 export const relayHub = new RelayHub();
