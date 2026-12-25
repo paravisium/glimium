@@ -84,6 +84,11 @@ public class KleniumPlugin extends Plugin {
 
     @PluginMethod
     public void challenge(PluginCall call) {
+        String pk = call.getString("pk", "");
+        if (pk == null || !pk.matches("^[0-9a-f]{64}$")) {
+            call.reject("Clé de session invalide");
+            return;
+        }
         String salt = call.getString("salt", "");
         if (salt == null || !salt.matches("^[0-9a-fA-F]{64}$")) {
             call.reject("salt invalide");
@@ -94,7 +99,7 @@ public class KleniumPlugin extends Plugin {
             requestPermissionForAlias("ble", call, "blePermsCallback");
             return;
         }
-        runExchange(call, "{\"cmd\":\"challenge\",\"salt\":\"" + salt.toLowerCase() + "\"}", true, 22000);
+        runExchange(call, "{\"cmd\":\"unlock2\",\"pk\":\"" + pk + "\",\"salt\":\"" + salt.toLowerCase() + "\"}", true, 22000);
     }
 
     @PermissionCallback
@@ -180,6 +185,15 @@ public class KleniumPlugin extends Plugin {
 
                     @Override
                     public void onMtuChanged(BluetoothGatt gatt, int mtu, int status) {
+                        // The v2 envelope and newline must fit in one ATT notification.
+                        if (expectResponse && (status != BluetoothGatt.GATT_SUCCESS || mtu < 208)) {
+                            if (done.compareAndSet(false, true)) {
+                                finishOk.run();
+                                cleanup.run();
+                                call.reject("Taille de paquet Bluetooth insuffisante pour Klenium v2");
+                            }
+                            return;
+                        }
                         gatt.discoverServices();
                     }
 
@@ -250,7 +264,7 @@ public class KleniumPlugin extends Plugin {
                                 JSObject res = new JSObject();
                                 res.put("id", j.optString("id", ""));
                                 if (expectResponse) {
-                                    res.put("response", j.optString("response", ""));
+                                    res.put("box", j.optString("box", ""));
                                 } else {
                                     res.put("fw", j.optString("fw", "1.0.0"));
                                     res.put("proto", j.optString("proto", "klenium-v1"));

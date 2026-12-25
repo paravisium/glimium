@@ -65,6 +65,7 @@ export function KleniumPanel() {
       <h3 className="text-[15px] font-bold">🔑 Clé matérielle Klenium (ESP32-C3)</h3>
       <p className="mt-1 text-[13px] text-mute">
         Déverrouille Glimium avec une clé physique (et une clé de secours si tu veux). {hint}
+        Le micrologiciel Klenium 2 est requis. Avant de mettre ta clé à jour, vérifie que tu peux aussi ouvrir ton coffre sans elle.
       </p>
 
       {keys.length > 0 ? (

@@ -1,12 +1,12 @@
 /**
- * Klenium Key v1 — Clé matérielle de déverrouillage pour Glimium (ESP32-C3).
+ * Klenium Key v2 — Clé matérielle de déverrouillage pour Glimium (ESP32-C3).
  *
  * - Génère une clé secrète 256 bits via le TRNG matériel et la stocke en flash NVS.
  *   Le secret ne quitte JAMAIS la puce.
  * - Protocole JSON sur 2 transports identiques :
  *     1. USB-C Série (115200 bauds, 1 JSON par ligne)
  *     2. Bluetooth Low Energy GATT (service UUID 4b4c454e-4955-4d31-8000-00805f9b34fb)
- * - Présence physique obligatoire : chaque défi `challenge` exige un appui réel sur le
+ * - Présence physique obligatoire : chaque défi `unlock2` exige un appui réel sur le
  *   bouton BOOT (GPIO 9) dans les 15 s, avec retour LED (GPIO 8).
  * - Réinitialisation physique uniquement : maintenir BOOT 10 s au repos.
  */
@@ -14,6 +14,8 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include <esp_random.h>
+#include <bootloader_random.h>
+#include <sodium.h>
 #include <mbedtls/md.h>
 #include <mbedtls/sha256.h>
 
@@ -32,8 +34,8 @@
 #define KLENIUM_LED_ACTIVE_LOW 1
 #endif
 
-static const char* FW_VERSION = "1.0.0";
-static const char* PROTO_VERSION = "klenium-v1";
+static const char* FW_VERSION = "2.0.0";
+static const char* PROTO_VERSION = "klenium-v2";
 static const char* SERVICE_UUID = "4b4c454e-4955-4d31-8000-00805f9b34fb";
 static const char* CHAR_RX_UUID = "4b4c454e-4955-4d31-8001-00805f9b34fb";
 static const char* CHAR_TX_UUID = "4b4c454e-4955-4d31-8002-00805f9b34fb";
@@ -106,29 +108,35 @@ static void computeKeyId() {
 }
 
 static void loadOrCreateSecret(bool forceRegen = false) {
-  prefs.begin("klenium", false);
-  bool have = !forceRegen && prefs.getBytesLength("secret") == sizeof(deviceSecret);
+  if (!prefs.begin("klenium", false)) abort();
+  bool have = !forceRegen && prefs.isKey("secret");
   if (have) {
-    prefs.getBytes("secret", deviceSecret, sizeof(deviceSecret));
+    if (prefs.getBytesLength("secret") != sizeof(deviceSecret) ||
+        prefs.getBytes("secret", deviceSecret, sizeof(deviceSecret)) != sizeof(deviceSecret)) abort();
   } else {
     esp_fill_random(deviceSecret, sizeof(deviceSecret));
-    prefs.putBytes("secret", deviceSecret, sizeof(deviceSecret));
+    if (prefs.putBytes("secret", deviceSecret, sizeof(deviceSecret)) != sizeof(deviceSecret)) abort();
   }
   prefs.end();
   computeKeyId();
 }
 
-static void computeUnlockHmac(const uint8_t salt[32], uint8_t out[32]) {
-  const char* domain = "klenium-unlock-v1:";
-  mbedtls_md_context_t ctx;
-  mbedtls_md_init(&ctx);
-  const mbedtls_md_info_t* info = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
-  mbedtls_md_setup(&ctx, info, 1);
-  mbedtls_md_hmac_starts(&ctx, deviceSecret, sizeof(deviceSecret));
-  mbedtls_md_hmac_update(&ctx, reinterpret_cast<const uint8_t*>(domain), strlen(domain));
-  mbedtls_md_hmac_update(&ctx, salt, 32);
-  mbedtls_md_hmac_finish(&ctx, out);
-  mbedtls_md_free(&ctx);
+// Keep the enrolled vault key stable. Only its encrypted envelope goes on the wire.
+static bool sealUnlock(const uint8_t salt[32], const uint8_t recipient[32], char out[161]) {
+  constexpr char domain[] = "klenium-unlock-v1:";
+  uint8_t input[sizeof(domain) - 1 + 32];
+  memcpy(input, domain, sizeof(domain) - 1);
+  memcpy(input + sizeof(domain) - 1, salt, 32);
+  uint8_t plain[72] = {};
+  uint8_t sealed[sizeof(plain) + crypto_box_SEALBYTES];
+  static_assert(sizeof(sealed) == 120, "unexpected sealed box size");
+  memcpy(plain + 32, salt, 32);
+  const auto *md = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
+  bool ok = md && fromHex(String(keyIdHex), plain + 64, 8)
+      && mbedtls_md_hmac(md, deviceSecret, sizeof(deviceSecret), input, sizeof(input), plain) == 0
+      && crypto_box_seal(sealed, plain, sizeof(plain), recipient) == 0;
+  sodium_memzero(plain, sizeof(plain));
+  return ok && sodium_bin2base64(out, 161, sealed, sizeof(sealed), sodium_base64_VARIANT_ORIGINAL);
 }
 
 static void sendReply(const String& line, bool viaBle) {
@@ -163,6 +171,7 @@ static bool waitForPhysicalTouch(uint32_t timeoutMs) {
   while (btnPressed() && (millis() - start < 1500)) {
     delay(10);
   }
+  if (btnPressed()) return false;
   uint32_t t0 = millis();
   bool ledState = false;
   uint32_t lastBlink = 0;
@@ -206,7 +215,12 @@ static void handleCommand(const String& rawLine, bool viaBle) {
     return;
   }
 
-  if (cmd == "challenge") {
+  if (cmd == "unlock2") {
+    uint8_t recipient[32];
+    if (!fromHex(extractJsonString(line, "pk"), recipient, sizeof(recipient))) {
+      sendReply("{\"ok\":false,\"error\":\"invalid_recipient\"}", viaBle);
+      return;
+    }
     String saltHex = extractJsonString(line, "salt");
     uint8_t salt[32];
     if (!fromHex(saltHex, salt, 32)) {
@@ -218,12 +232,13 @@ static void handleCommand(const String& rawLine, bool viaBle) {
       sendReply("{\"ok\":false,\"error\":\"timeout\"}", viaBle);
       return;
     }
-    uint8_t mac[32];
-    computeUnlockHmac(salt, mac);
-    char macHex[65];
-    toHex(mac, 32, macHex);
+    char box[161];
+    if (!sealUnlock(salt, recipient, box)) {
+      sendReply("{\"ok\":false,\"error\":\"seal_failed\"}", viaBle);
+      return;
+    }
     String resp = String("{\"ok\":true,\"id\":\"") + keyIdHex +
-                  "\",\"response\":\"" + macHex + "\"}";
+                  "\",\"box\":\"" + box + "\"}";
     sendReply(resp, viaBle);
     return;
   }
@@ -281,7 +296,11 @@ void setup() {
   ledSet(false);
 
   Serial.begin(115200);
+  // Enable hardware entropy until the BLE radio takes over.
+  bootloader_random_enable();
   loadOrCreateSecret(false);
+  if (sodium_init() < 0) abort();
+  bootloader_random_disable();
   initBle();
 
   // Double flash discret au démarrage pour signaler que la clé est prête

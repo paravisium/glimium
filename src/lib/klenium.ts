@@ -6,6 +6,8 @@
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 
+import { unlockSession, type SealedReply, type UnlockRequest } from './klenium-session';
+
 export interface KleniumDeviceInfo {
   id: string;
   fw: string;
@@ -13,14 +15,9 @@ export interface KleniumDeviceInfo {
   port?: string;
 }
 
-export interface KleniumChallengeResponse {
-  id: string;
-  response: string;
-}
-
 interface KleniumPluginApi {
   probe(): Promise<KleniumDeviceInfo>;
-  challenge(opts: { salt: string }): Promise<KleniumChallengeResponse>;
+  challenge(opts: UnlockRequest): Promise<SealedReply>;
 }
 
 const NativeBle = registerPlugin<KleniumPluginApi>('GlimiumKlenium');
@@ -124,21 +121,30 @@ export async function probeKleniumKey(): Promise<KleniumDeviceInfo | null> {
   return null;
 }
 
-export async function challengeKleniumKey(saltHex: string): Promise<KleniumChallengeResponse> {
+async function exchange(request: UnlockRequest): Promise<SealedReply> {
   const tr = kleniumTransport();
   if (tr === 'tauri-usb') {
     const { invoke } = await import('@tauri-apps/api/core');
-    return invoke<KleniumChallengeResponse>('klenium_challenge', { salt: saltHex });
+    return invoke<SealedReply>('klenium_challenge', request);
   }
   if (tr === 'android-ble') {
-    return NativeBle.challenge({ salt: saltHex });
+    return NativeBle.challenge(request);
   }
   if (tr === 'web-ble') {
-    return webBleExchange<KleniumChallengeResponse>(
-      JSON.stringify({ cmd: 'challenge', salt: saltHex }),
+    return webBleExchange<SealedReply>(
+      JSON.stringify({ cmd: 'unlock2', ...request }),
       true,
       20_000,
     );
   }
   throw new Error('Clé Klenium non prise en charge sur cet appareil');
+}
+
+export async function challengeKleniumKey(salt: string, derive: (input: ArrayBuffer) => Promise<CryptoKey>) {
+  try {
+    return await unlockSession(salt, exchange, derive);
+  } catch (err) {
+    if (String(err).includes('unknown_cmd')) throw new Error('Mise à jour Klenium v2 requise. Utilise ton autre méthode de déverrouillage.');
+    throw err;
+  }
 }

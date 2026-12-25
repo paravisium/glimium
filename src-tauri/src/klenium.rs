@@ -1,10 +1,10 @@
 //! Communication USB-C Série avec une clé matérielle Klenium (ESP32-C3).
 //! Protocole JSON ligne-par-ligne (115200 bauds, 8N1 raw) :
 //!   → {"cmd":"info"}
-//!   ← {"ok":true,"proto":"klenium-v1","id":"<16hex>","fw":"1.0.0"}
-//!   → {"cmd":"challenge","salt":"<64hex>"}
+//!   ← {"ok":true,"proto":"klenium-v2","id":"<16hex>","fw":"2.0.0"}
+//!   → {"cmd":"unlock2","salt":"<64hex>","pk":"<64hex>"}
 //!   ← {"ok":true,"status":"touch"}
-//!   ← {"ok":true,"id":"<16hex>","response":"<64hex>"}
+//!   ← {"ok":true,"id":"<16hex>","box":"<160base64>"}
 
 use serde::{Deserialize, Serialize};
 use std::time::{Duration, Instant};
@@ -20,7 +20,8 @@ pub struct KleniumInfo {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct KleniumChallengeResult {
     pub id: String,
-    pub response: String,
+    #[serde(rename = "box")]
+    pub sealed: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -30,7 +31,8 @@ struct WireReply {
     id: Option<String>,
     fw: Option<String>,
     status: Option<String>,
-    response: Option<String>,
+    #[serde(rename = "box")]
+    sealed: Option<String>,
     error: Option<String>,
 }
 
@@ -140,14 +142,14 @@ mod platform {
 pub fn probe_blocking() -> Option<KleniumInfo> {
     for port in platform::candidate_ports() {
         if let Ok(reply) = platform::exchange(&port, r#"{"cmd":"info"}"#, Duration::from_millis(1200), false) {
-            if reply.ok == Some(true) && reply.proto.as_deref() == Some("klenium-v1") {
+            if reply.ok == Some(true) && matches!(reply.proto.as_deref(), Some("klenium-v1" | "klenium-v2")) {
                 if let Some(id) = reply.id {
                     if is_hex(&id, 16) {
                         return Some(KleniumInfo {
                             port,
                             id,
-                            fw: reply.fw.unwrap_or_else(|| "1.0.0".into()),
-                            proto: "klenium-v1".into(),
+                            fw: reply.fw.unwrap_or_default(),
+                            proto: reply.proto.unwrap_or_default(),
                         });
                     }
                 }
@@ -157,13 +159,16 @@ pub fn probe_blocking() -> Option<KleniumInfo> {
     None
 }
 
-pub fn challenge_blocking(salt: &str) -> Result<KleniumChallengeResult, String> {
+pub fn challenge_blocking(salt: &str, pk: &str) -> Result<KleniumChallengeResult, String> {
     let clean = salt.trim().to_ascii_lowercase();
-    if !is_hex(&clean, 64) {
+    if !is_hex(&clean, 64) || !is_hex(pk, 64) {
         return Err("salt invalide".into());
     }
     let info = probe_blocking().ok_or_else(|| "Aucune clé Klenium détectée en USB-C".to_string())?;
-    let cmd = format!(r#"{{"cmd":"challenge","salt":"{clean}"}}"#);
+    if info.proto != "klenium-v2" {
+        return Err("Mise à jour Klenium v2 requise".into());
+    }
+    let cmd = format!(r#"{{"cmd":"unlock2","salt":"{clean}","pk":"{pk}"}}"#);
     let reply = platform::exchange(&info.port, &cmd, Duration::from_secs(18), true)?;
     if reply.ok != Some(true) {
         let err = reply.error.unwrap_or_else(|| "refusé".into());
@@ -173,10 +178,10 @@ pub fn challenge_blocking(salt: &str) -> Result<KleniumChallengeResult, String> 
             err
         });
     }
-    let id = reply.id.unwrap_or(info.id);
-    let response = reply.response.ok_or_else(|| "réponse incomplète".to_string())?;
-    if !is_hex(&id, 16) || !is_hex(&response, 64) {
+    let id = reply.id.unwrap_or_default();
+    let sealed = reply.sealed.ok_or_else(|| "réponse incomplète".to_string())?;
+    if id != info.id || sealed.len() != 160 {
         return Err("réponse invalide".into());
     }
-    Ok(KleniumChallengeResult { id, response })
+    Ok(KleniumChallengeResult { id, sealed })
 }

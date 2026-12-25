@@ -617,8 +617,8 @@ export async function enrollKleniumKey(label?: string): Promise<KleniumKeyEntry>
   if (!secretKeyRam) throw new Error('coffre verrouillé');
   const saltBytes = randomBytes(32);
   const saltHex = bytesToHex(saltBytes);
-  const res = await challengeKleniumKey(saltHex);
-  const key = await keyFromPrf(toBuffer(hexToBytes(res.response)));
+  const res = await challengeKleniumKey(saltHex, keyFromPrf);
+  const key = res.key;
 
   await putWrapped(`nsec-klenium-${res.id}`, key, secretKeyRam);
   if (dekRawRam) await putWrapped(`dek-klenium-${res.id}`, key, dekRawRam);
@@ -646,10 +646,10 @@ export async function unlockWithKleniumKey(): Promise<string> {
   const entry = keys.find((k) => k.id.toLowerCase() === info.id.toLowerCase());
   if (!entry) throw new Error(`Clé Klenium inconnue (${info.id.slice(0, 4).toUpperCase()})`);
 
-  const res = await challengeKleniumKey(entry.salt);
+  const res = await challengeKleniumKey(entry.salt, keyFromPrf);
   if (res.id.toLowerCase() !== entry.id.toLowerCase()) throw new Error('Identifiant de clé incohérent');
 
-  const key = await keyFromPrf(toBuffer(hexToBytes(res.response)));
+  const key = res.key;
   const nsecSlot = `nsec-klenium-${entry.id}`;
   const dekSlot = `dek-klenium-${entry.id}`;
   if (!(await db.vault.get(nsecSlot))) throw new Error('Empreinte Klenium absente sur cet appareil');

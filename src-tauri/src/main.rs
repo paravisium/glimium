@@ -162,8 +162,8 @@ async fn klenium_probe() -> Result<Option<klenium::KleniumInfo>, String> {
 }
 
 #[tauri::command]
-async fn klenium_challenge(salt: String) -> Result<klenium::KleniumChallengeResult, String> {
-    tokio::task::spawn_blocking(move || klenium::challenge_blocking(&salt))
+async fn klenium_challenge(salt: String, pk: String) -> Result<klenium::KleniumChallengeResult, String> {
+    tokio::task::spawn_blocking(move || klenium::challenge_blocking(&salt, &pk))
         .await
         .map_err(|e| e.to_string())?
 }
