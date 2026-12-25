@@ -4848,10 +4848,12 @@ ${lines.join("\n")}` : "\xC9cris-moi simplement un message.");
       }
       /** Publie une note sur le fil social Glimium (kind 1, signature glimium-v2 + PoW NIP-13 16 bits). */
       async publishNote(text, extraTags = [], powBits = 16) {
-        const content = text.trim();
+        const content = text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "").trim().slice(0, 1800);
         if (!content) throw new Error("Contenu vide");
+        const ALLOWED_TAG_KEYS = /* @__PURE__ */ new Set(["t", "e", "p", "r", "q", "imeta", "client"]);
+        const cleanExtra = (Array.isArray(extraTags) ? extraTags : []).filter((t) => Array.isArray(t) && typeof t[0] === "string" && ALLOWED_TAG_KEYS.has(t[0]) && t.length <= 6).map((t) => t.map((v) => String(v ?? "").replace(/[\x00-\x1f\x7f]/g, "").slice(0, 256))).slice(0, 12);
         const created_at = Math.floor(Date.now() / 1e3);
-        const baseTags = swarmNoteTags(extraTags).filter((t) => t[0] !== "nonce");
+        const baseTags = swarmNoteTags(cleanExtra).filter((t) => t[0] !== "nonce").slice(0, 16);
         let tags = baseTags;
         if (powBits > 0) {
           const zeroBits = (hex) => {

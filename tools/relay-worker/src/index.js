@@ -481,12 +481,23 @@ export class Relay extends DurableObject {
     }
   }
 
-  /** Audit L4 : les enveloppes NIP-59 (kind 1059) ne sont lisibles que par leur destinataire `#p` authentifié. */
-  canRead(ev, meta) {
+  /**
+   * Audit L4 : les enveloppes NIP-59 (kind 1059) ne sont jamais énumérables en bloc.
+   * - Client authentifié NIP-42 : lecture autorisée uniquement si `#p === meta.authed`.
+   * - Relais privé (`authRequired`) : refus total sans authentification NIP-42.
+   * - Relais ouvert (`!authRequired`) : exige un filtre explicite ciblant un seul `#p` 64-hex
+   *   (bloque toute énumération globale `REQ { kinds: [1059] }` du graphe DM).
+   */
+  canRead(ev, meta, filter = null) {
     if (ev.kind !== 1059) return true;
-    if (!this.cfg.authRequired && !meta?.authed) return true;
-    if (!meta?.authed) return false;
-    return Array.isArray(ev.tags) && ev.tags.some((x) => x[0] === 'p' && x[1] === meta.authed);
+    if (meta?.authed) {
+      return Array.isArray(ev.tags) && ev.tags.some((x) => x[0] === 'p' && x[1] === meta.authed);
+    }
+    if (this.cfg.authRequired) return false;
+    if (!filter || !Array.isArray(filter.kinds) || !filter.kinds.includes(1059)) return false;
+    const pList = filter['#p'];
+    if (!Array.isArray(pList) || pList.length !== 1 || !/^[0-9a-f]{64}$/.test(pList[0])) return false;
+    return Array.isArray(ev.tags) && ev.tags.some((x) => x[0] === 'p' && x[1] === pList[0]);
   }
 
   onReq(ws, meta, type, subId, rawFilters) {
@@ -503,10 +514,10 @@ export class Relay extends DurableObject {
       let n = 0;
       try {
         for (const f of filters) {
-          if (this.cfg.authRequired && (!f.kinds || f.kinds.includes(1059))) {
+          if (!f.kinds || f.kinds.includes(1059)) {
             const q = toSql(f, t, false);
             for (const row of this.sql.exec(q.sql, ...q.args)) {
-              if (this.canRead(JSON.parse(row.raw), meta)) n++;
+              if (this.canRead(JSON.parse(row.raw), meta, f)) n++;
             }
           } else {
             const q = toSql(f, t, true);
@@ -528,7 +539,7 @@ export class Relay extends DurableObject {
         const q = toSql(f, t);
         for (const row of this.sql.exec(q.sql, ...q.args)) {
           const ev = JSON.parse(row.raw);
-          if (sent.has(ev.id) || !this.canRead(ev, meta)) continue;
+          if (sent.has(ev.id) || !this.canRead(ev, meta, f)) continue;
           sent.add(ev.id);
           this.send(ws, ['EVENT', subId, ev]);
         }
@@ -548,9 +559,9 @@ export class Relay extends DurableObject {
       const att = ws.deserializeAttachment();
       const conn = att?.conn;
       const mine = subs.get(conn);
-      if (!mine || !this.canRead(ev, att)) continue;
+      if (!mine) continue;
       for (const [subId, filters] of mine) {
-        if (filters.some((f) => matches(f, ev))) this.send(ws, ['EVENT', subId, ev]);
+        if (filters.some((f) => matches(f, ev) && this.canRead(ev, att, f))) this.send(ws, ['EVENT', subId, ev]);
       }
     }
   }

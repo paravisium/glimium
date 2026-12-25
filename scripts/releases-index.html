@@ -29,27 +29,33 @@
   <div class="card">
     <h2>Android</h2>
     <p>APK à installer (autorise une fois les sources inconnues). Les mises à jour se vérifient dans l’app.</p>
-    <a class="btn" id="apk" href="Glimium-0.2.12.apk">Télécharger l’APK 0.2.12</a>
+    <a class="btn" id="apk" href="Glimium-0.2.13.apk">Télécharger l’APK 0.2.13</a>
   </div>
 
   <div class="card">
     <h2>iPhone / iPad</h2>
-    <p>Pour installer la version web, ouvre Glimium dans Safari → Partager → <strong>Sur l’écran d’accueil</strong>.</p>
-    <a class="btn mint" href="/presentation.html#ios">Voir le guide iPhone</a>
+    <p>L’application iOS est distribuée en fichier IPA natif (la version web PWA a été retirée pour des raisons de sécurité).</p>
     <p hidden><a class="more" id="ios">IPA iOS</a> · Fichier non signé. Une signature est nécessaire avant installation.</p>
   </div>
 
   <div class="card">
     <h2>Bureau</h2>
     <ul id="desk">
-      <li><a class="more" id="linux" href="Glimium_0.2.12_amd64.AppImage">Linux AppImage 0.2.12</a></li>
-      <li><a class="more" id="deb" href="Glimium_0.2.12_amd64.deb">Linux .deb 0.2.12</a></li>
+      <li><a class="more" id="linux" href="Glimium_0.2.13_amd64.AppImage">Linux AppImage 0.2.13</a></li>
+      <li><a class="more" id="deb" href="Glimium_0.2.13_amd64.deb">Linux .deb 0.2.13</a></li>
       <li hidden><a class="more" id="win">Windows</a> · Sans signature éditeur Windows</li>
       <li hidden><a class="more" id="macos">macOS</a> · Intel et Apple Silicon, sans notarisation Apple</li>
     </ul>
   </div>
 
-  <p><a class="more" href="/presentation.html">← Page de présentation</a> · <a class="more" href="/">Ouvrir l’app</a></p>
+  <div class="card">
+    <h2>Vérifier un téléchargement</h2>
+    <p>Empreintes SHA-256 de tous les fichiers, signées avec minisign (clé 99E0AB25B0E9362D).</p>
+    <p><a class="more" href="SHA256SUMS">SHA256SUMS</a> · <a class="more" href="SHA256SUMS.minisig">Signature</a> · <a class="more" href="minisign.pub">Clé publique</a></p>
+    <p style="overflow-wrap:anywhere"><code>minisign -Vm SHA256SUMS -p minisign.pub && sha256sum --ignore-missing -c SHA256SUMS</code></p>
+  </div>
+
+  <p><a class="more" href="https://paravisium.com">← Retour sur Paravisium</a></p>
 </div>
 <script>
 fetch('info.json',{cache:'no-store'}).then(r=>r.json()).then(function(i){

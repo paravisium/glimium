@@ -648,21 +648,39 @@ function extractImageUrl(block) {
   return null;
 }
 
+/** Valide une URL HTTPS publique (refuse javascript:, data:, http://, IP privées/loopback). */
+function safeHttpsUrl(raw) {
+  if (!raw || typeof raw !== 'string' || raw.length > 512) return null;
+  let u;
+  try {
+    u = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:') return null;
+  const h = u.hostname.toLowerCase();
+  if (!h || h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || /^(?:10\.|127\.|169\.254\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|0\.)/.test(h)) {
+    return null;
+  }
+  return u.toString();
+}
+
 /** Parseur RSS 2.0 / Atom minimaliste. */
 export function parseFeed(xml) {
   const items = [];
   const blocks = xml.match(/<(?:item|entry)(?:\s[^>]*)?>[\s\S]*?<\/(?:item|entry)>/gi) ?? [];
   for (const block of blocks) {
-    const title = stripHtml(firstTag(block, ['title']));
-    let link = stripHtml(firstTag(block, ['link']));
-    if (!link) {
+    const title = truncate(stripHtml(firstTag(block, ['title'])), 180);
+    let rawLink = stripHtml(firstTag(block, ['link']));
+    if (!rawLink) {
       const atomLink = block.match(/<link[^>]+href=["']([^"']+)["'][^>]*>/i);
-      if (atomLink?.[1]) link = decodeEntities(atomLink[1]);
+      if (atomLink?.[1]) rawLink = decodeEntities(atomLink[1]);
     }
+    const link = safeHttpsUrl(rawLink);
     const id = stripHtml(firstTag(block, ['guid', 'id'])) || link || title;
     const rawDesc = firstTag(block, ['description', 'summary', 'content:encoded', 'content']);
     const summary = truncate(stripHtml(rawDesc), 220);
-    const image = extractImageUrl(block);
+    const image = safeHttpsUrl(extractImageUrl(block));
     const pubDateRaw = stripHtml(firstTag(block, ['pubDate', 'published', 'updated', 'atom:updated']));
     const publishedAt = pubDateRaw && !Number.isNaN(Date.parse(pubDateRaw)) ? new Date(pubDateRaw).toISOString() : null;
     if (title && link) items.push({ id, title, link, summary, image, publishedAt });
@@ -866,7 +884,7 @@ function capFirst(s = '') {
 }
 
 export function formatRappelConsoRecord(r) {
-  const id = r.numero_fiche || String(r.id || '');
+  const id = String(r.numero_fiche ?? '').trim() || String(r.id ?? '').trim();
   const nom = capFirst(r.libelle || r.modeles_ou_references || 'Produit alimentaire');
   const marque = r.marque_produit ? ` (${capFirst(r.marque_produit)})` : '';
   const motif = capFirst(r.motif_rappel || r.risques_encourus || '');
@@ -927,12 +945,16 @@ export async function fetchNewRappelConso(seenIds, sinceIso) {
     const data = await fetchJson(url);
     const records = Array.isArray(data?.results) ? data.results : [];
     const sinceMs = sinceIso ? Date.parse(sinceIso) : 0;
+    // Le jeu de données contient une ligne par code-barres (GTIN), parfois plusieurs par fiche.
+    // Garder les réservations du lot séparées des fiches réellement envoyées.
+    const batch = new Set();
     const fresh = [];
     for (const r of records) {
       const post = formatRappelConsoRecord(r);
-      if (!post.key || post.key === 'rappelconso:' || seenIds.has(post.key)) continue;
+      if (post.key === 'rappelconso:' || seenIds.has(post.key) || batch.has(post.key)) continue;
       const pubMs = post.publishedAt ? Date.parse(post.publishedAt) : 0;
-      if (sinceMs && pubMs && pubMs <= sinceMs) continue;
+      if (sinceMs && pubMs && pubMs < sinceMs) continue;
+      batch.add(post.key);
       fresh.push(post);
     }
     // Du plus ancien au plus récent
@@ -1145,12 +1167,13 @@ export async function fetchTelegramChannel(channel, seenIds, extraTags = []) {
       const textMatch = block.match(/<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
       if (!idMatch || !textMatch) continue;
       const postRef = idMatch[1]; // ex: TribunePop23/12
+      if (!/^[A-Za-z0-9_]{3,64}\/\d{1,12}$/.test(postRef)) continue;
       const key = `tg:${postRef}`;
       if (seenIds.has(key)) continue;
       const text = stripHtml(textMatch[1].replace(/<br\s*\/?>/gi, '\n'));
       if (text.length < 30) continue;
       const imgMatch = block.match(/tgme_widget_message_photo_wrap[^>]+background-image:url\('(https:\/\/[^']+)'\)/i);
-      const image = imgMatch?.[1] && /\.(?:jpg|jpeg|png|webp)(?:\?|$)/i.test(imgMatch[1]) ? imgMatch[1] : null;
+      const image = imgMatch?.[1] && /\.(?:jpg|jpeg|png|webp)(?:\?|$)/i.test(imgMatch[1]) ? safeHttpsUrl(imgMatch[1]) : null;
       posts.push({ key, postRef, text, image });
     }
     const latest = posts.at(-1);
