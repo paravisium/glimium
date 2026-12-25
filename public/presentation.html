@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title data-i18n="title">Glimium — messagerie et réseau social que personne ne peut couper</title>
-<meta name="description" data-i18n-content="desc" content="Glimium : messagerie chiffrée, wizz, appels, fil social. Gratuit, sans pub, sans serveur central. Android, iPhone (PWA), Linux, Windows.">
+<title data-i18n="title">Glimium : messagerie et réseau social que personne ne peut couper</title>
+<meta name="description" data-i18n-content="desc" content="Glimium : messagerie chiffrée, wizz, appels, fil social. Gratuit, sans pub, sans serveur central. Applications natives Android, Linux, Windows, macOS et iOS.">
 <meta property="og:title" content="Glimium">
 <meta property="og:description" data-i18n-content="og" content="Messagerie et réseau social libres, chiffrés, que personne ne peut couper.">
-<meta property="og:url" content="https://glimium.paravisium.com/presentation.html">
+<meta property="og:url" content="https://glimium.paravisium.com/">
 <meta property="og:image" content="https://glimium.paravisium.com/icon-512.png">
 <meta name="theme-color" content="#0f0d1f">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -240,7 +240,7 @@
 <div id="site">
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="/presentation.html">
+    <a class="brand" href="/">
       <img src="/icon-192.png" alt="" width="32" height="32">
       Glimium
     </a>
@@ -250,7 +250,7 @@
       <a class="hide-sm" href="#fonctions" data-i18n="nav.feats">Fonctions</a>
       <a class="hide-sm" href="#telecharger" data-i18n="nav.dl">Télécharger</a>
       <select id="lang-select" aria-label="Language"></select>
-      <a class="btn primary" href="/" style="padding:8px 15px;font-size:13px" data-i18n="nav.open">Ouvrir l’app</a>
+      <a class="btn primary" href="/releases/" style="padding:8px 15px;font-size:13px" data-i18n="nav.open">Télécharger</a>
     </nav>
   </div>
 </header>
@@ -261,11 +261,11 @@
       <p class="eyebrow rv" data-i18n="eyebrow">Paravisium · gratuit · open source</p>
       <h1 class="rv" style="--d:.08s" data-i18n-html="h1">Tes messages et ton réseau, que <em>personne</em> ne peut couper.</h1>
       <p class="chips-line rv" style="--d:.16s"><span class="words"><span data-i18n="w1">Messages chiffrés</span><span data-i18n="w2">15 wizz</span><span data-i18n="w3">Appels vidéo</span><span data-i18n="w4">Groupes</span><span data-i18n="w5">Fil social</span><span data-i18n="w6">Code de panique</span></span></p>
-      <p class="lede rv" style="--d:.22s" data-i18n="lede">Messagerie chiffrée, groupes, wizz, appels, fil social et bots. Pas d’entreprise au milieu, pas de serveur central. Android, iPhone (Safari → écran d’accueil), Linux et Windows.</p>
+      <p class="lede rv" style="--d:.22s" data-i18n="lede">Messagerie chiffrée, groupes, wizz, appels, fil social et bots. Pas d’entreprise au milieu, pas de serveur central. Applications natives signées pour Android, Linux, Windows, macOS et iOS.</p>
       <div class="cta rv" style="--d:.3s">
-        <a class="btn primary" id="btn-apk" href="/releases/Glimium-0.1.26.apk" data-i18n="cta.apk">Télécharger Android (APK)</a>
-        <a class="btn mint" href="#ios" data-i18n="cta.ios">Installer sur iPhone (PWA)</a>
-        <a class="btn" href="/" data-i18n="cta.web">Ouvrir dans le navigateur</a>
+        <a class="btn primary" id="btn-apk" href="/releases/Glimium-0.2.13.apk" data-i18n="cta.apk">Télécharger Android (APK)</a>
+        <a class="btn mint" href="#telecharger" data-i18n="cta.ios">Bureau &amp; Apple</a>
+        <a class="btn" href="/releases/" data-i18n="cta.web">Toutes les versions</a>
         <p class="cta-note" id="ver-note" data-i18n="cta.loading">Chargement de la dernière version…</p>
       </div>
     </div>
@@ -329,14 +329,14 @@
     </div>
     <div class="feats">
       <div class="feat wide rv"><span class="ico">💬</span><strong data-i18n="f1.t">Messagerie</strong><span class="d" data-i18n="f1.d">Vocaux, photos, réactions, vu / écrit…, messages éphémères, suppression pour tous.</span></div>
-      <div class="feat rv" style="--d:.05s"><span class="ico">👥</span><strong data-i18n="f2.t">Groupes</strong><span class="d" data-i18n="f2.d">Discussions à plusieurs, sujets, admins, liens d’invitation — chiffrés de bout en bout.</span></div>
+      <div class="feat rv" style="--d:.05s"><span class="ico">👥</span><strong data-i18n="f2.t">Groupes</strong><span class="d" data-i18n="f2.d">Discussions à plusieurs, sujets, admins, liens d’invitation, chiffrés de bout en bout.</span></div>
       <div class="feat rv" style="--d:.1s"><span class="ico">📞</span><strong data-i18n="f4.t">Appels audio &amp; vidéo</strong><span class="d" data-i18n="f4.d">Chiffrés, en direct ou via un relais entre amis si le réseau bloque.</span></div>
       <div class="feat rv"><span class="ico">🌐</span><strong data-i18n="f5.t">Fil social</strong><span class="d" data-i18n="f5.d">Publications, réponses, médias en pair-à-pair. Abonnements privés (qui te suit reste secret).</span></div>
-      <div class="feat rv" style="--d:.05s"><span class="ico">🤖</span><strong data-i18n="f6.t">Bots</strong><span class="d" data-i18n="f6.d">Bots chiffrés pour alertes, rappels ou scripts — même messagerie, sans Telegram au milieu.</span></div>
+      <div class="feat rv" style="--d:.05s"><span class="ico">🤖</span><strong data-i18n="f6.t">Bots</strong><span class="d" data-i18n="f6.d">Bots chiffrés pour alertes, rappels ou scripts, même messagerie, sans Telegram au milieu.</span></div>
       <div class="feat wide rv" style="--d:.1s"><span class="ico">🚨</span><strong data-i18n="f7.t">Compte de secours</strong><span class="d" data-i18n="f7.d">Code de panique : compte vide pour toi, alerte différée pour tes contacts.</span></div>
-      <div class="feat rv"><span class="ico">🔐</span><strong data-i18n="f8.t">Verrouillage</strong><span class="d" data-i18n="f8.d">Code PIN pour ouvrir l’app. Sans le code, rien ne s’affiche.</span></div>
+      <div class="feat rv"><span class="ico">🔐</span><strong data-i18n="f8.t">Verrouillage</strong><span class="d" data-i18n="f8.d">Code PIN ou clé matérielle Klenium pour ouvrir l’app. Sans le code, rien ne s’affiche.</span></div>
       <div class="feat rv" style="--d:.05s"><span class="ico">🥷</span><strong data-i18n="f9.t">Mode discret</strong><span class="d" data-i18n="f9.d">Cache un secret dans un texte banal (SMS, mail…).</span></div>
-      <div class="feat rv" style="--d:.1s"><span class="ico">👻</span><strong data-i18n="f10.t">Mode fantôme</strong><span class="d" data-i18n="f10.d">Bureau : tout passe par Tor local. Données chiffrées au repos.</span></div>
+      <div class="feat rv" style="--d:.1s"><span class="ico">👻</span><strong data-i18n="f10.t">Mode fantôme</strong><span class="d" data-i18n="f10.d">Bureau (Tor embarqué) et Android (Orbot) : trafic anonymisé et données chiffrées au repos.</span></div>
       <div class="feat rv" style="--d:.15s"><span class="ico">⚡</span><strong data-i18n="f3.t">15 wizz &amp; effets</strong><span class="d" data-i18n="f3.d">Tremblement, confettis, OVNI, danse… avec sons et animations.</span></div>
     </div>
   </div>
@@ -352,25 +352,25 @@
       <article class="dl-card rv">
         <span class="os">🤖</span><h3>Android</h3>
         <p data-i18n="card.android">APK signé via le canal Paravisium. Installe-le (sources inconnues une fois), puis les mises à jour se vérifient dans l’app.</p>
-        <a class="btn primary" id="btn-apk-2" href="/releases/Glimium-0.1.26.apk" data-i18n="card.android.btn">Télécharger l’APK</a>
+        <a class="btn primary" id="btn-apk-2" href="/releases/Glimium-0.2.13.apk" data-i18n="card.android.btn">Télécharger l’APK</a>
       </article>
       <article class="dl-card rv" style="--d:.06s">
-        <span class="os">🍏</span><h3>iPhone / iPad</h3>
-        <p data-i18n="card.ios">Pas besoin de l’App Store : Safari installe Glimium comme une vraie app (plein écran, icône, notifications).</p>
-        <a class="btn mint" href="#ios" data-i18n="card.ios.btn">Voir comment faire</a>
+        <span class="os">🍏</span><h3>macOS &amp; iOS</h3>
+        <p data-i18n="card.ios">Paquet universel macOS (.dmg) pour Intel et Apple Silicon, ainsi que l’archive iOS (.ipa) sur la page des versions.</p>
+        <a class="btn mint" id="btn-macos" href="/releases/" data-i18n="card.ios.btn">Télécharger Apple</a>
       </article>
       <article class="dl-card rv" style="--d:.12s">
         <span class="os">🐧</span><h3>Linux</h3>
-        <p data-i18n-html="card.linux">AppImage signé (mises à jour bureau) ou paquet <code>.deb</code>.</p>
+        <p data-i18n-html="card.linux">AppImage signé (mises à jour bureau automatiques) ou paquet <code>.deb</code>.</p>
         <div class="cta" style="margin-top:6px;gap:8px">
-          <a class="btn" id="btn-linux" href="/releases/Glimium_0.1.26_amd64.AppImage" data-i18n="card.linux.btn">AppImage</a>
-          <a class="btn" id="btn-deb" href="/releases/Glimium_0.1.26_amd64.deb" data-i18n="card.deb.btn">Paquet .deb</a>
+          <a class="btn" id="btn-linux" href="/releases/Glimium_0.2.13_amd64.AppImage" data-i18n="card.linux.btn">AppImage</a>
+          <a class="btn" id="btn-deb" href="/releases/Glimium_0.2.13_amd64.deb" data-i18n="card.deb.btn">Paquet .deb</a>
         </div>
       </article>
       <article class="dl-card rv" style="--d:.18s">
         <span class="os">🪟</span><h3>Windows</h3>
-        <p data-i18n="card.win">Version portable : télécharge, lance, pas d’installateur obligatoire.</p>
-        <a class="btn" id="btn-win" href="/releases/Glimium_0.1.26_x64-portable.exe" data-i18n="card.win.btn">Télécharger Windows</a>
+        <p data-i18n="card.win">Installateur Windows signé (.exe) avec mises à jour intégrées.</p>
+        <a class="btn" id="btn-win" href="/releases/" data-i18n="card.win.btn">Télécharger Windows</a>
       </article>
     </div>
   </div>
@@ -379,16 +379,16 @@
 <section id="ios">
   <div class="wrap">
     <div class="ios-box rv">
-      <h2 style="margin-top:0" data-i18n="ios.title">Installer sur iPhone (PWA)</h2>
-      <p class="intro" data-i18n="ios.intro">Apple n’autorise pas d’APK. Sur iOS, Glimium s’installe depuis Safari en web app — c’est officiel, et ça marche bien.</p>
+      <h2 style="margin-top:0" data-i18n="ios.title">Pourquoi uniquement en application native ?</h2>
+      <p class="intro" data-i18n="ios.intro">Par choix de sécurité, la version web (PWA) a été retirée. Une application native signée protège tes clés bien mieux qu’un onglet navigateur.</p>
       <ol class="steps">
-        <li data-i18n-html="ios.1"><strong>Ouvre Safari</strong> (pas Chrome) sur <a href="https://glimium.paravisium.com/">glimium.paravisium.com</a>.</li>
-        <li data-i18n-html="ios.2">Appuie sur le bouton <span class="share-ico">Partager ⎙</span> en bas.</li>
-        <li data-i18n-html="ios.3">Choisis <strong>Sur l’écran d’accueil</strong>, puis Ajouter.</li>
-        <li data-i18n="ios.4">Lance Glimium depuis l’icône : plein écran, comme une app native.</li>
+        <li data-i18n-html="ios.1"><strong>Code figé et signé</strong> : l’application ne dépend pas d’un serveur web qui renvoie du JavaScript à chaque ouverture.</li>
+        <li data-i18n-html="ios.2"><strong>Mode Fantôme natif</strong> : client Tor embarqué sur bureau et détection Orbot sur Android.</li>
+        <li data-i18n-html="ios.3"><strong>Coffre matériel &amp; Klenium</strong> : Keystore Android, verrouillage PIN et support de la clé physique Klenium.</li>
+        <li data-i18n="ios.4"><strong>Empreintes vérifiables</strong> : chaque binaire est accompagné de son SHA-256 et de sa signature minisign.</li>
       </ol>
-      <p style="margin:18px 0 0;color:var(--muted);font-size:14.5px" data-i18n="ios.note">Notifications : iOS 16.4 ou plus, après avoir ouvert l’app depuis l’icône d’accueil.</p>
-      <div class="cta" style="margin-top:20px"><a class="btn primary" href="/" data-i18n="ios.open">Ouvrir Glimium dans Safari</a></div>
+      <p style="margin:18px 0 0;color:var(--muted);font-size:14.5px" data-i18n="ios.note">Tous les binaires et signatures minisign sont disponibles librement sur /releases/.</p>
+      <div class="cta" style="margin-top:20px"><a class="btn primary" href="/releases/" data-i18n="ios.open">Voir tous les téléchargements</a></div>
     </div>
   </div>
 </section>
@@ -398,8 +398,8 @@
     <h2 class="rv" data-i18n-html="final.title">Ton réseau. <em>Tes règles.</em></h2>
     <p class="intro rv" style="--d:.08s;margin:0 auto 30px" data-i18n="final.intro">Gratuit, sans pub, sur tous tes appareils.</p>
     <div class="cta rv" style="--d:.16s">
-      <a class="btn primary" id="btn-apk-3" href="/releases/Glimium-0.1.26.apk" data-i18n="cta.apk">Télécharger Android (APK)</a>
-      <a class="btn mint" href="#ios" data-i18n="cta.ios">Installer sur iPhone (PWA)</a>
+      <a class="btn primary" id="btn-apk-3" href="/releases/Glimium-0.2.13.apk" data-i18n="cta.apk">Télécharger Android (APK)</a>
+      <a class="btn mint" href="/releases/" data-i18n="cta.ios">Bureau &amp; Apple</a>
       <button class="btn" type="button" id="final-wizz">⚡ <span data-i18n="final.wizz">Envoie un wizz</span></button>
     </div>
   </div>
@@ -443,6 +443,7 @@
       if (info.linux) document.getElementById('btn-linux').href = info.linux;
       if (info.deb) document.getElementById('btn-deb').href = info.deb;
       if (info.windows) document.getElementById('btn-win').href = info.windows;
+      if (info.macos) { var mac = document.getElementById('btn-macos'); if (mac) mac.href = info.macos; }
       paintVersion(info);
     }).catch(function () { note.textContent = T('cta.fallback'); });
   }
