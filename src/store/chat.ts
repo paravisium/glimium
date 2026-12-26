@@ -130,6 +130,7 @@ interface ChatState {
   sendText: (peer: string, text: string, opts?: { ttl?: Ttl; topic?: string }) => Promise<void>;
   sendEffect: (peer: string, fx: Fx) => Promise<void>;
   sendImage: (peer: string, file: File) => Promise<void>;
+  sendFile: (peer: string, file: File) => Promise<void>;
   downloadMedia: (peer: string, id: string) => Promise<void>;
   react: (peer: string, id: string, emoji: string) => Promise<void>;
   remove: (peer: string, id: string) => Promise<void>;
@@ -1006,7 +1007,7 @@ export const useChat = create<ChatState>((set, get) => ({
     const shot = photo ? await compressImage(file, fast) : { blob: file as Blob, dim: undefined };
     const blob = shot.blob;
     const mime = blob === file ? file.type || 'application/octet-stream' : 'image/jpeg';
-    const name = mime === 'image/jpeg' ? 'photo.jpg' : file.name.slice(0, 80);
+    const name = photo && mime === 'image/jpeg' ? 'photo.jpg' : (file.name || 'fichier').slice(0, 80);
     if (blob.size > (fast ? FAST_MAX : MAX_PARTS * CHUNK * 0.74)) throw new Error(t(fast ? 'media.tooBig' : 'media.tooBigPrivate'));
     const id = rid();
     seenIds.add(id);
@@ -1021,6 +1022,36 @@ export const useChat = create<ChatState>((set, get) => ({
         return;
       } catch {
         // Aucun serveur média joignable : on passe par les relais, sans rien perdre.
+        if (blob.size > MAX_PARTS * CHUNK * 0.74) {
+          update(peer, id, (m) => ({ ...m, status: 'failed', media: m.media ? { ...m.media, progress: undefined } : m.media }));
+          toast(t('media.failed'));
+          return;
+        }
+        toast(t('media.fallback'));
+      }
+    }
+    await sendInline(peer, id, blob, mime, name, ttl);
+  },
+
+  sendFile: async (peer, file) => {
+    const ttl = get().vanish[peer] ?? 0;
+    const fast = getMediaMode() === 'fast';
+    const blob: Blob = file;
+    const mime = file.type || 'application/octet-stream';
+    const name = (file.name || 'fichier').slice(0, 80);
+    if (blob.size > (fast ? FAST_MAX : MAX_PARTS * CHUNK * 0.74)) throw new Error(t(fast ? 'media.tooBig' : 'media.tooBigPrivate'));
+    const id = rid();
+    seenIds.add(id);
+    upsert(peer, {
+      id, peer, from: me(), mine: true, created_at: now(), type: 'media', text: '', ttl,
+      status: 'sending', reacts: {}, media: { mime, name, blob, url: URL.createObjectURL(blob), progress: '0/100', frac: 0, cacheKey: `dm:${id}` },
+    });
+    play('send');
+    if (fast) {
+      try {
+        await sendFast(peer, id, blob, mime, name, ttl);
+        return;
+      } catch {
         if (blob.size > MAX_PARTS * CHUNK * 0.74) {
           update(peer, id, (m) => ({ ...m, status: 'failed', media: m.media ? { ...m.media, progress: undefined } : m.media }));
           toast(t('media.failed'));

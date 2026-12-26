@@ -810,6 +810,7 @@ function Conversation({ peer, onBack }: { peer: string; onBack: () => void }) {
   const [, tick] = useState(0);
   const endRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const docRef = useRef<HTMLInputElement>(null);
   const name = isGroup ? group?.name || t('group.untitled') : displayName(profiles[peer], peer);
   const typing = Date.now() - typingAt < 6000;
   const lastMine = [...msgs].reverse().find((m) => m.mine && m.type !== 'effect' && m.type !== 'call');
@@ -954,6 +955,15 @@ function Conversation({ peer, onBack }: { peer: string; onBack: () => void }) {
       await chat.sendImage(peer, file);
     } catch (e) {
       toast(e instanceof Error ? e.message : 'Photo pas partie.');
+    }
+  }
+
+  async function sendDocument(file?: File) {
+    if (!file) return;
+    try {
+      await chat.sendFile(peer, file);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Fichier pas parti.');
     }
   }
 
@@ -1377,9 +1387,14 @@ function Conversation({ peer, onBack }: { peer: string; onBack: () => void }) {
             </button>
           ) : null}
           {isGroup ? null : (
-            <button type="button" onClick={() => fileRef.current?.click()} aria-label="Photo" className="icon-btn">
-              <Icon name="image" className="h-5 w-5" />
-            </button>
+            <>
+              <button type="button" onClick={() => fileRef.current?.click()} aria-label="Photo" title="Photo ou vidéo" className="icon-btn">
+                <Icon name="image" className="h-5 w-5" />
+              </button>
+              <button type="button" onClick={() => docRef.current?.click()} aria-label="Fichier" title="Envoyer un fichier chiffré" className="icon-btn">
+                <Icon name="paperclip" className="h-5 w-5" />
+              </button>
+            </>
           )}
           {isGroup && activeTopic ? <span className="topic-compose-tag">#{activeTopic}</span> : null}
           <input
@@ -1389,6 +1404,15 @@ function Conversation({ peer, onBack }: { peer: string; onBack: () => void }) {
             hidden
             onChange={(e) => {
               void sendPhoto(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+          <input
+            ref={docRef}
+            type="file"
+            hidden
+            onChange={(e) => {
+              void sendDocument(e.target.files?.[0]);
               e.target.value = '';
             }}
           />
@@ -1634,7 +1658,7 @@ function Media({
   const shown = () => useChat.getState().mediaDisplayed(peer, id);
   // Joue l’apparition une seule fois, pour une photo arrivée pendant cette session.
   const fresh = freshMedia.has(id);
-  const isImage = media.mime.startsWith('image/') || media.mime === 'application/octet-stream';
+  const isImage = media.mime.startsWith('image/');
   const blockSave = blockDownload
     ? (e: React.SyntheticEvent) => {
         e.preventDefault();
@@ -1811,16 +1835,47 @@ function Media({
       />
     );
   }
+  const bytes = media.blob?.size ?? media.remote?.size ?? 0;
+  const sizeLabel = bytes >= 1024 * 1024
+    ? `${(bytes / (1024 * 1024)).toFixed(1)} Mo`
+    : bytes >= 1024
+      ? `${Math.round(bytes / 1024)} Ko`
+      : bytes > 0
+        ? `${bytes} o`
+        : '';
   if (blockDownload) {
     return (
-      <span className="bubble-text" onContextMenu={blockSave}>
-        ⏳ 📎 {media.name || 'Fichier'} (téléchargement bloqué)
-      </span>
+      <div className="flex items-center gap-2.5 rounded-xl bg-black/15 px-3 py-2 text-sm" onContextMenu={blockSave}>
+        <Icon name="paperclip" className="h-4 w-4 shrink-0 opacity-75" />
+        <div className="min-w-0 flex-1">
+          <div className="truncate font-medium">{media.name || 'Fichier'}</div>
+          <div className="text-xs opacity-70">⏳ Téléchargement bloqué{sizeLabel ? ` · ${sizeLabel}` : ''}</div>
+        </div>
+      </div>
     );
   }
   return (
-    <a href={media.url} download={media.name || 'fichier'} className="bubble-text underline" onClick={triggerSave}>
-      📎 {media.name || 'Fichier'}
-    </a>
+    <div
+      className="flex items-center gap-2.5 rounded-xl bg-black/15 px-3 py-2 text-sm"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <Icon name="paperclip" className="h-4 w-4 shrink-0 opacity-80" />
+      <div className="min-w-0 flex-1">
+        <div className="truncate font-medium">{media.name || 'Fichier'}</div>
+        <div className="text-xs opacity-70">
+          {media.progress ? `Envoi ${Math.round(fracOf(media) * 100)} %` : `🔒 Chiffré${sizeLabel ? ` · ${sizeLabel}` : ''}`}
+        </div>
+      </div>
+      {!media.progress ? (
+        <button
+          type="button"
+          onClick={triggerSave}
+          className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-black/25 px-2.5 py-1 text-xs font-medium text-inherit hover:bg-black/40"
+        >
+          <Icon name="download" className="h-3.5 w-3.5" />
+          Télécharger
+        </button>
+      ) : null}
+    </div>
   );
 }

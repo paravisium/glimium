@@ -1,4 +1,18 @@
 {
+  "0.2.16": {
+    "kind": "feat",
+    "title": "Envoi de fichiers chiffrés en message privé",
+    "items": [
+      {
+        "type": "feat",
+        "text": "Nouveau bouton trombone (📎) dans les messages privés (1:1 et groupes) pour envoyer n’importe quel fichier (PDF, ZIP, documents, archives…) sans recompression."
+      },
+      {
+        "type": "security",
+        "text": "Chiffrement de bout en bout AES-256-GCM (Blossom kind 15 avec repli NIP-17 chiffré), protection anti-exécution dans la WebView et respect du blocage de téléchargement en mode éphémère."
+      }
+    ]
+  },
   "0.2.15": {
     "kind": "feat",
     "title": "Tor intégré sur Android (sans Orbot)",

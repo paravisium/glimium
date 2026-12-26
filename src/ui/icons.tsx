@@ -48,7 +48,8 @@ export type IconName =
   | 'copy'
   | 'download'
   | 'zoom-in'
-  | 'zoom-out';
+  | 'zoom-out'
+  | 'paperclip';
 
 export function Icon({ name, className = 'h-5 w-5' }: { name: IconName; className?: string }) {
   const p = { strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
@@ -220,6 +221,9 @@ export function Icon({ name, className = 'h-5 w-5' }: { name: IconName; classNam
           <circle cx="11" cy="11" r="6.5" />
           <path {...p} d="M20 20l-4-4M8 11h6" />
         </>
+      ) : null}
+      {name === 'paperclip' ? (
+        <path {...p} d="M21.44 11.05l-8.49 8.49a5.5 5.5 0 0 1-7.78-7.78l8.49-8.49a3.5 3.5 0 0 1 4.95 4.95l-8.49 8.49a1.5 1.5 0 0 1-2.12-2.12l7.78-7.78" />
       ) : null}
     </svg>
   );
