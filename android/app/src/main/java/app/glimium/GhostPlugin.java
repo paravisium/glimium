@@ -1,14 +1,8 @@
 package app.glimium;
 
 import android.app.Activity;
-import android.content.BroadcastReceiver;
 import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
-import android.net.Uri;
-import android.os.Build;
 import android.view.WindowManager;
 
 import java.net.InetSocketAddress;
@@ -27,69 +21,45 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 /**
- * Mode fantôme sur Android : tout le trafic de l'appli passe par Orbot (l'appli Tor officielle).
- * La vue web utilise le proxy HTTP d'Orbot (les noms de domaine sont résolus par Tor),
- * et le service d'écoute (InboxService) aussi. Si Orbot est arrêté, rien ne part : pas de repli en clair.
+ * Mode fantôme sur Android : Tor est embarqué directement dans l'APK Glimium (EmbeddedTor, libtor.so),
+ * aucune application externe (Orbot) n'est requise.
+ * La vue web et InboxService passent par le tunnel HTTP local fixe 127.0.0.1:18118 (DNS résolu par Tor).
+ * Tant que Tor démarre ou s'il est arrêté, rien ne part en clair.
  * Côté JS : src/lib/ghost.ts.
  */
 @CapacitorPlugin(name = "GlimiumGhost")
 public class GhostPlugin extends Plugin {
     static final String PREFS = "glimium_ghost";
-    static final String ORBOT = "org.torproject.android";
-    static final String ACTION_START = "org.torproject.android.intent.action.START";
-    static final String ACTION_STATUS = "org.torproject.android.intent.action.STATUS";
-    static final String EXTRA_STATUS = "org.torproject.android.intent.extra.STATUS";
-    static final String EXTRA_HTTP_PORT = "org.torproject.android.intent.extra.HTTP_PROXY_PORT";
-    static final String EXTRA_PACKAGE = "org.torproject.android.intent.extra.PACKAGE_NAME";
+    static final int DEFAULT_HTTP_PORT = EmbeddedTor.HTTP_TUNNEL_PORT;
 
-    private volatile String orbotStatus = "UNKNOWN";
-    private BroadcastReceiver receiver;
     private final ExecutorService probeExec = Executors.newSingleThreadExecutor();
-
-    static final int DEFAULT_HTTP_PORT = 8118;
+    private final EmbeddedTor.Listener torListener = (status, progress) -> {
+        JSObject o = new JSObject();
+        o.put("orbot", status);
+        o.put("progress", progress);
+        notifyListeners("status", o);
+    };
 
     static boolean enabled(Context c) {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("enabled", false);
     }
 
     static int httpPort(Context c) {
-        // Port fixe Orbot : ne jamais laisser un broadcast tiers détourner le proxy local.
+        // Port fixe du tunnel HTTP Tor embarqué : jamais modifiable par un tiers.
         return DEFAULT_HTTP_PORT;
     }
 
     @Override
     public void load() {
-        receiver = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context context, Intent intent) {
-                if (!orbotInstalled()) return;
-                String s = intent.getStringExtra(EXTRA_STATUS);
-                if (s != null && (s.equals("ON") || s.equals("OFF") || s.equals("STARTING") || s.equals("STOPPING"))) {
-                    orbotStatus = s;
-                }
-                JSObject o = new JSObject();
-                o.put("orbot", orbotStatus);
-                notifyListeners("status", o);
-            }
-        };
-        IntentFilter f = new IntentFilter(ACTION_STATUS);
-        if (Build.VERSION.SDK_INT >= 33) {
-            getContext().registerReceiver(receiver, f, Context.RECEIVER_EXPORTED);
-        } else {
-            getContext().registerReceiver(receiver, f);
-        }
-        // Au démarrage : on remet le proxy avant que l'interface ne se connecte aux relais.
+        EmbeddedTor.addListener(torListener);
+        // Au démarrage : on applique le proxy AVANT que l'interface ne se connecte aux relais.
         if (enabled(getContext())) {
             applyProxy(true);
-            askOrbotToStart();
+            EmbeddedTor.start(getContext());
         }
-        probeOrbotAsync(null);
     }
 
-    /**
-     * Sonde rapide en loopback sur le port HTTP fixe d'Orbot (127.0.0.1:8118).
-     * Nécessaire sur Android 14+ / Orbot 17+ où Orbot déjà actif ne répond plus toujours au broadcast STATUS.
-     */
+    /** Sonde rapide en loopback sur le port HTTP fixe du Tor embarqué (127.0.0.1:18118). */
     private boolean isOrbotProxyListening() {
         try (Socket s = new Socket()) {
             s.connect(new InetSocketAddress("127.0.0.1", DEFAULT_HTTP_PORT), 350);
@@ -99,48 +69,10 @@ public class GhostPlugin extends Plugin {
         }
     }
 
-    private void probeOrbotAsync(Runnable after) {
-        probeExec.execute(() -> {
-            boolean installed = orbotInstalled();
-            boolean up = installed && isOrbotProxyListening();
-            String prev = orbotStatus;
-            if (up) {
-                orbotStatus = "ON";
-            } else if ("ON".equals(orbotStatus)) {
-                orbotStatus = "OFF";
-            }
-            if (!orbotStatus.equals(prev)) {
-                JSObject o = new JSObject();
-                o.put("orbot", orbotStatus);
-                notifyListeners("status", o);
-            }
-            if (after != null) after.run();
-        });
-    }
-
     @Override
     protected void handleOnDestroy() {
-        try {
-            if (receiver != null) getContext().unregisterReceiver(receiver);
-        } catch (Exception ignored) {
-        }
+        EmbeddedTor.removeListener(torListener);
         probeExec.shutdownNow();
-    }
-
-    private boolean orbotInstalled() {
-        try {
-            getContext().getPackageManager().getPackageInfo(ORBOT, 0);
-            return true;
-        } catch (PackageManager.NameNotFoundException e) {
-            return false;
-        }
-    }
-
-    private void askOrbotToStart() {
-        Intent i = new Intent(ACTION_START);
-        i.setPackage(ORBOT);
-        i.putExtra(EXTRA_PACKAGE, getContext().getPackageName());
-        getContext().sendBroadcast(i);
     }
 
     private void applyProxy(boolean on) {
@@ -170,11 +102,21 @@ public class GhostPlugin extends Plugin {
 
     @PluginMethod
     public void status(PluginCall call) {
-        probeOrbotAsync(() -> {
+        probeExec.execute(() -> {
+            boolean on = enabled(getContext());
+            String st = EmbeddedTor.getStatus();
+            int pct = EmbeddedTor.getProgress();
+            if (on && "ON".equals(st) && !isOrbotProxyListening()) {
+                st = "STARTING";
+            } else if (on && !"ON".equals(st) && isOrbotProxyListening() && pct >= 100) {
+                st = "ON";
+            }
             JSObject o = new JSObject();
-            o.put("enabled", enabled(getContext()));
-            o.put("orbotInstalled", orbotInstalled());
-            o.put("orbot", orbotStatus);
+            o.put("enabled", on);
+            o.put("embedded", true);
+            o.put("orbotInstalled", true);
+            o.put("orbot", st);
+            o.put("progress", pct);
             o.put("supported", WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE));
             call.resolve(o);
         });
@@ -188,15 +130,16 @@ public class GhostPlugin extends Plugin {
         }
         getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("enabled", true).apply();
         applyProxy(true);
-        askOrbotToStart();
+        EmbeddedTor.start(getContext());
         restartInbox();
-        probeOrbotAsync(call::resolve);
+        call.resolve();
     }
 
     @PluginMethod
     public void disable(PluginCall call) {
         getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("enabled", false).apply();
         applyProxy(false);
+        EmbeddedTor.stop();
         restartInbox();
         call.resolve();
     }
@@ -218,25 +161,16 @@ public class GhostPlugin extends Plugin {
         call.resolve();
     }
 
-    /** Relance Orbot (bouton « Démarrer Orbot »). */
+    /** Relance le Tor embarqué (compatibilité avec l'ancien bouton JS). */
     @PluginMethod
     public void startOrbot(PluginCall call) {
-        askOrbotToStart();
+        EmbeddedTor.start(getContext());
         call.resolve();
     }
 
-    /** Ouvre la fiche d'Orbot (F-Droid ou Play Store) pour l'installer. */
+    /** Conservé en no-op (Tor est intégré, rien à installer). */
     @PluginMethod
     public void installOrbot(PluginCall call) {
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + ORBOT));
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try {
-            getContext().startActivity(i);
-        } catch (Exception e) {
-            Intent web = new Intent(Intent.ACTION_VIEW, Uri.parse("https://orbot.app/download/"));
-            web.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(web);
-        }
         call.resolve();
     }
 

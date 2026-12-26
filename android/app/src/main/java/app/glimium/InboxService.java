@@ -203,8 +203,9 @@ public class InboxService extends Service {
         OkHttpClient.Builder b = new OkHttpClient.Builder()
                 .pingInterval(30, TimeUnit.SECONDS)
                 .readTimeout(0, TimeUnit.MILLISECONDS);
-        // Mode fantôme : l'écoute passe aussi par Orbot (proxy HTTP local, DNS résolu par Tor).
+        // Mode fantôme : démarre le Tor embarqué et passe l'écoute par son tunnel HTTP local (DNS résolu par Tor).
         if (GhostPlugin.enabled(this)) {
+            EmbeddedTor.start(this);
             b.proxy(new java.net.Proxy(java.net.Proxy.Type.HTTP, java.net.InetSocketAddress.createUnresolved("127.0.0.1", GhostPlugin.httpPort(this))));
         }
         http = b.build();

@@ -22,13 +22,13 @@ export interface GhostInfo {
 }
 
 interface GhostNative {
-  status(): Promise<{ enabled: boolean; orbotInstalled: boolean; orbot: string; supported: boolean }>;
+  status(): Promise<{ enabled: boolean; embedded?: boolean; orbotInstalled: boolean; orbot: string; progress?: number; supported: boolean }>;
   enable(): Promise<void>;
   disable(): Promise<void>;
   startOrbot(): Promise<void>;
   installOrbot(): Promise<void>;
   setScreenCapture(opts: { allowed: boolean }): Promise<void>;
-  addListener(ev: 'status', fn: (s: { orbot: string }) => void): Promise<PluginListenerHandle>;
+  addListener(ev: 'status', fn: (s: { orbot: string; progress?: number }) => void): Promise<PluginListenerHandle>;
 }
 const Native = registerPlugin<GhostNative>('GlimiumGhost');
 const KEY = 'glimium.ghost';
@@ -96,8 +96,12 @@ export async function ghostStatus(): Promise<GhostInfo> {
     const s = await Native.status();
     remember(s.enabled);
     let phase: GhostPhase = 'off';
-    if (s.enabled) phase = !s.orbotInstalled ? 'needs-orbot' : s.orbot === 'ON' ? 'ready' : s.orbot === 'STARTING' ? 'starting' : 'orbot-off';
-    return { platform, enabled: s.enabled, active: s.enabled, phase, progress: phase === 'ready' ? 100 : 0 };
+    if (s.enabled) {
+      if (s.embedded) phase = s.orbot === 'ON' ? 'ready' : 'starting';
+      else phase = !s.orbotInstalled ? 'needs-orbot' : s.orbot === 'ON' ? 'ready' : s.orbot === 'STARTING' ? 'starting' : 'orbot-off';
+    }
+    const progress = typeof s.progress === 'number' ? s.progress : phase === 'ready' ? 100 : 0;
+    return { platform, enabled: s.enabled, active: s.enabled, phase, progress };
   }
   return { platform, enabled: false, active: false, phase: 'off', progress: 0 };
 }

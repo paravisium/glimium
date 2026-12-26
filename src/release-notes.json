@@ -1,4 +1,18 @@
 {
+  "0.2.15": {
+    "kind": "feat",
+    "title": "Tor intégré sur Android (sans Orbot)",
+    "items": [
+      {
+        "type": "feat",
+        "text": "Le Mode Fantôme sur Android embarque désormais son propre routeur Tor (libtor.so) directement dans Glimium : plus besoin d’installer ni de lancer Orbot à côté."
+      },
+      {
+        "type": "security",
+        "text": "Tout le trafic de l’application (interface et notifications de fond) passe par le tunnel HTTP local dédié de Tor avec suivi de progression en temps réel."
+      }
+    ]
+  },
   "0.2.14": {
     "kind": "security",
     "title": "Vérification Schnorr complète et anti-SSRF DNS",

@@ -45,6 +45,11 @@ android {
             debuggable true
         }
     }
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
 }
 
 repositories {
@@ -58,8 +63,9 @@ dependencies {
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
-    // Mode fantôme : ProxyController pour router la WebView via Orbot
+    // Mode fantôme : ProxyController + routeur Tor embarqué (libtor.so, zéro Orbot)
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"
+    implementation 'info.guardianproject:tor-android:0.4.8.16'
     implementation project(':capacitor-android')
     // WebSocket du service d'écoute (InboxService)
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
