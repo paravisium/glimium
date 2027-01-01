@@ -71,7 +71,11 @@ export function ghostOn(): boolean {
   }
 }
 function remember(on: boolean): void {
-  if (on) blockWebRtcNow();
+  if (on) {
+    blockWebRtcNow();
+  } else if (typeof window !== 'undefined') {
+    (window as { __GLIMIUM_GHOST__?: boolean }).__GLIMIUM_GHOST__ = false;
+  }
   try {
     localStorage.setItem(KEY, on ? '1' : '0');
   } catch {
@@ -88,7 +92,7 @@ export async function ghostStatus(): Promise<GhostInfo> {
   const platform = ghostPlatform();
   if (platform === 'desktop') {
     const s = await invoke<{ enabled: boolean; active: boolean; state: string; progress: number; error?: string }>('ghost_status');
-    remember(s.enabled);
+    remember(s.enabled || s.active);
     const phase: GhostPhase = s.enabled !== s.active ? 'restart' : !s.active ? 'off' : (s.state as GhostPhase);
     return { platform, enabled: s.enabled, active: s.active, phase, progress: s.progress, error: s.error ?? undefined };
   }

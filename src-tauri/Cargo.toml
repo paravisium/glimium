@@ -1,6 +1,6 @@
 [package]
 name = "glimium"
-version = "0.2.16"
+version = "0.2.17"
 description = "Glimium — messagerie et réseau social libres"
 edition = "2021"
 publish = false
@@ -16,6 +16,8 @@ tauri-plugin-single-instance = "2"
 # Mise à jour à distance : vérifie et installe une nouvelle version signée (Linux/Windows ; pas macOS
 # pour l'instant, hors périmètre de ce dépôt). Rien n'est écrit sur le disque sans signature valide.
 tauri-plugin-updater = "2"
+# Active SOCKS5 dans reqwest (unification Cargo) pour que tauri-plugin-updater fonctionne derrière ALL_PROXY=socks5h://…
+reqwest = { version = "0.13", default-features = false, features = ["socks"] }
 # Mode fantôme : client Tor embarqué (Arti, en Rust) + petit relais SOCKS local.
 arti-client = { version = "0.47", default-features = false, features = ["tokio", "rustls", "compression", "static-sqlite", "onion-service-client"] }
 tokio = { version = "1", features = ["net", "io-util", "rt", "sync", "time", "macros"] }

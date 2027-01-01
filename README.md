@@ -6,7 +6,7 @@
 
 **Free, end-to-end encrypted messaging & social network — no central server required.**
 
-[![Version](https://img.shields.io/badge/Release-v0.2.16-d4a054?style=for-the-badge)](https://glimium.paravisium.com/releases/)
+[![Version](https://img.shields.io/badge/Release-v0.2.17-d4a054?style=for-the-badge)](https://glimium.paravisium.com/releases/)
 [![Downloads](https://img.shields.io/badge/Native_Apps-Android_%C2%B7_Linux_%C2%B7_Windows_%C2%B7_Apple-2b2f3a?style=for-the-badge)](https://glimium.paravisium.com/releases/)
 [![E2E Encrypted](https://img.shields.io/badge/E2E_Encrypted-NIP--17_%2F_44_%2F_59-1f6feb?style=for-the-badge)](#security--privacy)
 [![Built-in Tor](https://img.shields.io/badge/Ghost_Mode-Built--in_Tor-7c3aed?style=for-the-badge)](#security--privacy)

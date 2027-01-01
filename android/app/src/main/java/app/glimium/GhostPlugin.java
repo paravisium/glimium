@@ -52,10 +52,13 @@ public class GhostPlugin extends Plugin {
     @Override
     public void load() {
         EmbeddedTor.addListener(torListener);
-        // Au démarrage : on applique le proxy AVANT que l'interface ne se connecte aux relais.
+        // Au démarrage : on applique le proxy AVANT que l'interface ne se connecte aux relais,
+        // ou on nettoie explicitement toute propriété proxy résiduelle si désactivé.
         if (enabled(getContext())) {
-            applyProxy(true);
+            applyProxy(true, null);
             EmbeddedTor.start(getContext());
+        } else {
+            applyProxy(false, null);
         }
     }
 
@@ -75,7 +78,7 @@ public class GhostPlugin extends Plugin {
         probeExec.shutdownNow();
     }
 
-    private void applyProxy(boolean on) {
+    private void applyProxy(boolean on, Runnable onDone) {
         int port = httpPort(getContext());
         // Proxy JVM (défense en profondeur si un composant natif utilise HttpURLConnection).
         if (on) {
@@ -89,14 +92,18 @@ public class GhostPlugin extends Plugin {
             System.clearProperty("https.proxyHost");
             System.clearProperty("https.proxyPort");
         }
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) return;
+        Runnable finish = onDone != null ? onDone : () -> {};
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE)) {
+            finish.run();
+            return;
+        }
         if (on) {
             ProxyConfig cfg = new ProxyConfig.Builder()
                     .addProxyRule("127.0.0.1:" + port)
                     .build();
-            ProxyController.getInstance().setProxyOverride(cfg, Runnable::run, () -> {});
+            ProxyController.getInstance().setProxyOverride(cfg, Runnable::run, finish);
         } else {
-            ProxyController.getInstance().clearProxyOverride(Runnable::run, () -> {});
+            ProxyController.getInstance().clearProxyOverride(Runnable::run, finish);
         }
     }
 
@@ -129,19 +136,21 @@ public class GhostPlugin extends Plugin {
             return;
         }
         getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("enabled", true).apply();
-        applyProxy(true);
-        EmbeddedTor.start(getContext());
-        restartInbox();
-        call.resolve();
+        applyProxy(true, () -> {
+            EmbeddedTor.start(getContext());
+            restartInbox();
+            call.resolve();
+        });
     }
 
     @PluginMethod
     public void disable(PluginCall call) {
         getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("enabled", false).apply();
-        applyProxy(false);
         EmbeddedTor.stop();
-        restartInbox();
-        call.resolve();
+        applyProxy(false, () -> {
+            restartInbox();
+            call.resolve();
+        });
     }
 
     /** Autorise ou bloque temporairement les captures d'écran (FLAG_SECURE) pour la conversation active. */

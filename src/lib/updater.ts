@@ -286,8 +286,22 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
     return { platform, current: APP_VERSION, available: null };
   }
   if (platform === 'tauri') {
-    const { check } = await import('@tauri-apps/plugin-updater');
-    const update = await check();
+    let update: Awaited<ReturnType<(typeof import('@tauri-apps/plugin-updater'))['check']>>;
+    try {
+      const { check } = await import('@tauri-apps/plugin-updater');
+      update = await check();
+    } catch (e) {
+      // Repli lecture seule via la WebView (supporte les proxys système/SOCKS5) si l'updater natif échoue.
+      const fallback = await fetchLatestRelease().catch(() => null);
+      if (fallback) {
+        if (compareVersions(fallback.version, APP_VERSION) <= 0) {
+          return { platform, current: APP_VERSION, available: null };
+        }
+        return { platform, current: APP_VERSION, available: fallback };
+      }
+      const msg = e instanceof Error ? e.message : typeof e === 'string' ? e : 'échec réseau';
+      throw new Error(`Vérification impossible (${msg})`);
+    }
     if (!update?.available) return { platform, current: APP_VERSION, available: null };
     // Enrichit les notes signées Tauri avec info.json (badges sécurité / nouveautés / correctifs).
     const enriched = await fetchLatestRelease().catch(() => null);

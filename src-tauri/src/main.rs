@@ -205,7 +205,44 @@ fn open_url(url: String) -> Result<(), String> {
     }
     let safe = parsed.as_str();
     #[cfg(target_os = "linux")]
-    let r = std::process::Command::new("xdg-open").arg(safe).spawn();
+    let r = {
+        let mut cmd = std::process::Command::new("xdg-open");
+        cmd.arg(safe);
+        // AppImage : nettoyer l'environnement du montage (/tmp/.mount_*) sinon xdg-open / gio / le navigateur
+        // système plantent silencieusement sur les bibliothèques GLib/GTK embarquées.
+        for var in [
+            "APPDIR",
+            "APPIMAGE",
+            "ARGV0",
+            "OWD",
+            "LD_LIBRARY_PATH",
+            "GTK_DATA_PREFIX",
+            "GTK_EXE_PREFIX",
+            "GTK_PATH",
+            "GTK_IM_MODULE_FILE",
+            "GSETTINGS_SCHEMA_DIR",
+            "GI_TYPELIB_PATH",
+            "GIO_MODULE_DIR",
+            "GDK_PIXBUF_MODULE_FILE",
+            "QT_IM_MODULE",
+            "PYTHONHOME",
+            "PYTHONPATH",
+        ] {
+            cmd.env_remove(var);
+        }
+        if let Ok(dirs) = std::env::var("XDG_DATA_DIRS") {
+            let cleaned: Vec<&str> = dirs
+                .split(':')
+                .filter(|d| !d.starts_with("/tmp/.mount_") && !d.starts_with("/tmp/appimage_extracted_"))
+                .collect();
+            if cleaned.is_empty() {
+                cmd.env_remove("XDG_DATA_DIRS");
+            } else {
+                cmd.env("XDG_DATA_DIRS", cleaned.join(":"));
+            }
+        }
+        cmd.spawn()
+    };
     #[cfg(target_os = "windows")]
     let r = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", safe]).spawn();
     #[cfg(target_os = "macos")]
@@ -456,6 +493,11 @@ fn main() {
                         win = win.proxy_url(tauri::Url::parse("socks5://127.0.0.1:9").unwrap());
                     }
                 }
+            } else {
+                // Synchronise la WebView au démarrage : garantit que localStorage ne reste jamais coincé sur '1'.
+                win = win.initialization_script(
+                    "window.__GLIMIUM_GHOST__=false;try{localStorage.setItem('glimium.ghost','0');}catch(e){}"
+                );
             }
             let main_win = win.build()?;
             let _ = main_win.set_focus();

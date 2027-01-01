@@ -17,11 +17,12 @@ import {
   setAutoCheckEnabled,
   type UpdateCheckResult,
 } from '@/lib/updater';
-import { ghostOn } from '@/lib/ghost';
+import { ghostOn, ghostStatus } from '@/lib/ghost';
 
 export function UpdatePanel() {
   const platform = currentPlatform();
   const [auto, setAuto] = useState(autoCheckEnabled);
+  const [ghost, setGhost] = useState(ghostOn);
   const [busy, setBusy] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -35,15 +36,29 @@ export function UpdatePanel() {
     try {
       setResult(await checkForUpdate());
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Vérification impossible.');
+      const msg = e instanceof Error ? e.message : typeof e === 'string' && e.trim() ? e : 'Vérification impossible.';
+      setError(msg);
     } finally {
       setBusy(false);
     }
   }
 
-  // Un seul contrôle par ouverture d'écran, et seulement si la personne l'a autorisé.
+  // Synchronise l'état natif du mode fantôme à l'ouverture, puis lance un contrôle si autorisé.
   useEffect(() => {
-    if (auto && !ghostOn()) void run();
+    let alive = true;
+    void ghostStatus()
+      .then((s) => {
+        if (!alive) return;
+        const on = s.enabled || s.active;
+        setGhost(on);
+        if (auto && !on) void run();
+      })
+      .catch(() => {
+        if (alive && auto && !ghostOn()) void run();
+      });
+    return () => {
+      alive = false;
+    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function install() {
@@ -53,7 +68,8 @@ export function UpdatePanel() {
       await applyTauriUpdate(setProgress);
       // applyTauriUpdate relance l'appli elle-même ; si on arrive ici, c'est qu'elle ne l'a pas fait.
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'L’installation a échoué.');
+      const msg = e instanceof Error ? e.message : typeof e === 'string' && e.trim() ? e : 'L’installation a échoué.';
+      setError(msg);
       setInstalling(false);
     }
   }
@@ -79,7 +95,7 @@ export function UpdatePanel() {
           Sur iPhone, les mises à jour passent uniquement par l’App Store ou TestFlight — Apple
           n’autorise aucun autre moyen. Regarde là-bas si une nouvelle version est proposée.
         </p>
-      ) : ghostOn() ? (
+      ) : ghost ? (
         <p className="lead mt-3">
           Vérification désactivée en mode fantôme : elle contacterait un serveur hors de Tor et
           révélerait ton adresse réelle. Désactive le mode fantôme pour vérifier une mise à jour.

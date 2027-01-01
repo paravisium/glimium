@@ -1,4 +1,18 @@
 {
+  "0.2.17": {
+    "kind": "fix",
+    "title": "Liens externes Linux, mises à jour derrière proxy SOCKS5 et sortie du Mode Fantôme",
+    "items": [
+      {
+        "type": "fix",
+        "text": "Linux (AppImage) : les liens cliqués dans les messages privés et le fil ouvrent désormais correctement le navigateur système (environnement AppImage nettoyé avant xdg-open)."
+      },
+      {
+        "type": "fix",
+        "text": "Mises à jour : support SOCKS5 activé dans l’updater Desktop (compatible proxy système), repli lecture seule sur info.json et réinitialisation propre de l’état du Mode Fantôme après désactivation (Desktop & Android)."
+      }
+    ]
+  },
   "0.2.16": {
     "kind": "feat",
     "title": "Envoi de fichiers chiffrés en message privé",

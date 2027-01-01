@@ -1,6 +1,6 @@
 {
   "name": "glimium",
-  "version": "0.2.16",
+  "version": "0.2.17",
   "private": true,
   "description": "Glimium — messagerie et réseau social libres, chiffrés, que personne ne peut couper",
   "type": "module",
